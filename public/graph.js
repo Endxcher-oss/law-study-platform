@@ -132,16 +132,8 @@
     var drag = null;
     var lastMoved = 0;
 
-    stage.addEventListener('pointerdown', function (e) {
-      if (e.button !== 0) return;
-      drag = { x: e.clientX, y: e.clientY, box: { x: box.x, y: box.y, w: box.w, h: box.h } };
-      lastMoved = 0;
-      stage.classList.add('is-dragging');
-      if (stage.setPointerCapture) stage.setPointerCapture(e.pointerId);
-    });
-
-    stage.addEventListener('pointermove', function (e) {
-      if (!drag) return;
+    function onMove(e) {
+      if (!drag || e.pointerId !== drag.id) return;
       var dx = e.clientX - drag.x;
       var dy = e.clientY - drag.y;
       lastMoved = Math.max(lastMoved, Math.abs(dx) + Math.abs(dy));
@@ -150,14 +142,25 @@
       box.x = drag.box.x - (dx * drag.box.w) / rect.width;
       box.y = drag.box.y - (dy * drag.box.h) / rect.height;
       apply();
-    });
+    }
 
     function endDrag() {
       drag = null;
       stage.classList.remove('is-dragging');
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', endDrag);
+      document.removeEventListener('pointercancel', endDrag);
     }
-    stage.addEventListener('pointerup', endDrag);
-    stage.addEventListener('pointercancel', endDrag);
+
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, box: { x: box.x, y: box.y, w: box.w, h: box.h } };
+      lastMoved = 0;
+      stage.classList.add('is-dragging');
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', endDrag);
+      document.addEventListener('pointercancel', endDrag);
+    });
 
     stage.addEventListener('click', function (e) {
       if (lastMoved > 4) {

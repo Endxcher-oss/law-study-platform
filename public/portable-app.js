@@ -86,10 +86,14 @@ async function decodeSources() {
   return JSON.parse(await new Response(stream).text());
 }
 
+export function stripScripts(html) {
+  return html.replace(/<script\b(?![^>]*type="application\/json")[^>]*>[\s\S]*?<\/script>/gi, '');
+}
+
 function draw(db, hash) {
   const { html } = renderPage(db, hash);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const body = parsed.body.innerHTML.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\bhref="\/(?!\/)/g, 'href="#/');
+  const body = stripScripts(parsed.body.innerHTML).replace(/\bhref="\/(?!\/)/g, 'href="#/');
   document.title = parsed.title;
   document.body.innerHTML = body;
   window.dispatchEvent(new Event('dsh:rendered'));

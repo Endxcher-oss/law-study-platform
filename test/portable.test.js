@@ -12,7 +12,7 @@ import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 
 import { getDb } from '../server/db.js';
-import { parseHash, queryOf, renderPage } from '../public/portable-app.js';
+import { parseHash, queryOf, renderPage, stripScripts } from '../public/portable-app.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -43,6 +43,15 @@ test('hash 路由覆盖首页、条文、检索与 404', () => {
   assert.match(renderPage(db, '#/d/civil-code/585').html, /第五百八十五条/);
   assert.match(renderPage(db, '#/search?q=' + encodeURIComponent('违约金')).html, /违约金/);
   assert.equal(renderPage(db, '#/missing').status, 404);
+});
+
+test('剥离可执行脚本时保留内联的图数据 JSON', () => {
+  const db = getDb();
+  const html = renderPage(db, '#/d/civil-code/585').html;
+  const body = /<body[^>]*>([\s\S]*)<\/body>/.exec(html)[1];
+  const stripped = stripScripts(body);
+  assert.match(stripped, /class="graph-data"/, '关系图谱的数据脚本不能一起被删掉');
+  assert.doesNotMatch(stripped, /<script src=/, '外链脚本仍应剥离');
 });
 
 test('单文件导出内联全部资源并带上可解压的数据', () => {
