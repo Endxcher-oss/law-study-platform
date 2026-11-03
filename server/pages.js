@@ -630,6 +630,67 @@ function tocHref(doc, slug, idx, ctx) {
   return `${docUrl(doc.id)}?from=${idx + 1}${ctx.keyword ? `&q=${encodeURIComponent(ctx.keyword)}` : ''}#a${slug}`;
 }
 
+function relationGraph(db, article, doc, interps, outgoing, cases) {
+  const nodes = [];
+  const index = new Map();
+  const edges = [];
+  const seenEdge = new Set();
+  const add = (node) => {
+    if (index.has(node.id)) return index.get(node.id);
+    index.set(node.id, node);
+    nodes.push(node);
+    return node;
+  };
+  const lawLabel = (docId, fallback) => {
+    const item = db.catalogById.get(docId) || {};
+    let name = fallback || item.shortTitle || docId;
+    if (item.category === '司法解释') {
+      name = name
+        .replace(/^最高人民法院[、，,]?最高人民检察院关于/, '')
+        .replace(/^最高人民法院关于/, '')
+        .replace(/^最高人民检察院关于/, '')
+        .replace(/^关于/, '');
+    }
+    return name;
+  };
+  const link = (a, b) => {
+    if (!a || !b || a === b) return;
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    if (seenEdge.has(key)) return;
+    seenEdge.add(key);
+    edges.push([a, b]);
+  };
+  add({ id: article.id, kind: 'article', law: doc.shortTitle, number: article.displayNumber, href: articleUrl(doc.id, article.slug), center: true });
+  for (const item of interps) {
+    if (!item.articleId) continue;
+    add({
+      id: item.articleId,
+      kind: 'article',
+      law: lawLabel(item.docId, item.docShortTitle),
+      number: item.displayNumber || '',
+      href: item.articleSlug ? articleUrl(item.docId, item.articleSlug) : docUrl(item.docId),
+    });
+    link(item.articleId, article.id);
+  }
+  for (const item of outgoing) {
+    if (!item.resolved || !item.targetId) continue;
+    add({
+      id: item.targetId,
+      kind: 'article',
+      law: lawLabel(item.docId, item.docShortTitle),
+      number: item.targetDisplay || '',
+      href: item.targetSlug ? articleUrl(item.docId, item.targetSlug) : docUrl(item.docId),
+    });
+    link(article.id, item.targetId);
+  }
+  for (const c of cases) {
+    const id = `case:${c.caseId}`;
+    add({ id, kind: 'case', law: '指导性案例', number: c.caseNumber ? `第 ${c.caseNumber} 号` : '案例', href: caseUrl(c.caseId), title: c.caseTitle });
+    link(article.id, id);
+  }
+  return { center: article.id, nodes, edges };
+}
+
 export function articlePage(db, docId, number) {
   const meta = metaFromDb(db);
   const doc = db.getDoc(docId);
@@ -651,6 +712,8 @@ export function articlePage(db, docId, number) {
   const interps = db.interpretationsOfArticle(article.id);
   const outgoing = db.outgoingOfArticle(article.id);
   const cases = db.casesOfArticle(article.id);
+  const graph = relationGraph(db, article, doc, interps, outgoing, cases);
+  const graphJson = JSON.stringify(graph).replace(/</g, '\\u003c');
 
   const path = (article.path || []).filter(Boolean);
   const sameChapter = doc.articles.filter((a) => JSON.stringify(a.path || []) === JSON.stringify(article.path || []));
@@ -688,12 +751,24 @@ ${crumbs([...breadcrumbTrail(db, doc), { label: article.displayNumber }])}
       <div class="article-body" id="article-text" data-article-id="${esc(article.id)}" data-doc-id="${esc(doc.id)}" data-law="${esc(doc.shortTitle)}" data-number="${esc(article.displayNumber)}" data-slug="${esc(article.slug)}" data-date="${esc(doc.promulgationDate || '')}" data-category="${esc(doc.category || '')}">${textToHtml(article.text)}</div>
     </div>
     <div class="article-tools">
+      <button type="button" class="btn" data-graph-open hidden>关系图谱</button>
       <button class="btn js-copy" data-target="#article-text">复制条文</button>
       <a class="btn" href="${searchUrl({ q: `"${(article.text || '').slice(0, 12)}"` })}">检索相似表述</a>
       ${sib.prev ? `<a class="btn" href="${articleUrl(doc.id, sib.prev.slug)}">← ${esc(sib.prev.displayNumber)}</a>` : ''}
       ${sib.next ? `<a class="btn" href="${articleUrl(doc.id, sib.next.slug)}">${esc(sib.next.displayNumber)} →</a>` : ''}
       <a class="btn" href="${docUrl(doc.id)}">回到目录</a>
     </div>
+    <dialog class="graph-dialog" id="relation-graph" aria-label="条文关系图谱">
+      <div class="graph-head">
+        <h2>关系图谱</h2>
+        <button type="button" class="graph-close" data-graph-close aria-label="关闭">×</button>
+      </div>
+      <div class="graph-stage">
+        <svg class="graph-svg" role="img" aria-label="条文关系图"></svg>
+        <button type="button" class="graph-reset" data-graph-reset>复位</button>
+      </div>
+      <script type="application/json" class="graph-data">${graphJson}</script>
+    </dialog>
 
     ${
       curated

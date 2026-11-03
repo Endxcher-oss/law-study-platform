@@ -30,6 +30,7 @@ const COPY = [
   ['public/app.js', 'assets/app.js'],
   ['public/tags.js', 'assets/tags.js'],
   ['public/marks.js', 'assets/marks.js'],
+  ['public/graph.js', 'assets/graph.js'],
   ['public/static.js', 'assets/public/static.js'],
   ['public/static-url.js', 'assets/public/static-url.js'],
   ['server/html.js', 'assets/server/html.js'],

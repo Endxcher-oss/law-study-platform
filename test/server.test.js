@@ -668,3 +668,21 @@ test('关联法条标签：条文可点，重复引用给次数，废止法指�
   assert.ok(aside.includes('已废止'), '已废止法律应有标注');
   assert.ok(aside.includes('该法已废止'), '悬停提示应说明承接关系');
 });
+
+test('关系图谱：条文页给出以本条为圆心的图数据', async () => {
+  const doc = await html('/d/criminal-law/264');
+  assert.equal(doc.status, 200);
+  assert.ok(doc.body.includes('data-graph-open'), '条文页应有关系图谱按钮');
+  assert.ok(doc.body.includes('class="graph-dialog"'), '条文页应有关系图谱对话框');
+  assert.ok(doc.body.includes('assets/graph.js'), '页面应加载图谱脚本');
+
+  const raw = doc.body.match(/<script type="application\/json" class="graph-data">([\s\S]*?)<\/script>/);
+  assert.ok(raw, '应内联图数据');
+  const graph = JSON.parse(raw[1]);
+  assert.equal(graph.center, 'criminal-law-0264');
+  assert.equal(graph.nodes.filter((n) => n.center).length, 1);
+  assert.equal(graph.edges.length, graph.nodes.length - 1, '一跳图里每条边连一个邻居');
+  assert.ok(graph.nodes.some((n) => n.kind === 'case'), '应包含指导性案例节点');
+  assert.ok(graph.nodes.some((n) => n.kind === 'article' && n.law.includes('盗窃')), '应包含司法解释条文');
+  assert.ok(graph.nodes.every((n) => n.href && n.href.startsWith('/')), '节点都应带站内链接');
+});

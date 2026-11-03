@@ -191,6 +191,7 @@ function main() {
   const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
   const tags = fs.readFileSync(path.join(ROOT, 'public', 'tags.js'), 'utf8');
   const marks = fs.readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
+  const graph = fs.readFileSync(path.join(ROOT, 'public', 'graph.js'), 'utf8');
   const bundle = buildBundle('public/portable-app');
 
   const html = `<!DOCTYPE html>
@@ -225,6 +226,9 @@ ${tags.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
 ${marks.replace(/<\/script/gi, '<\\/script')}
+</script>
+<script>
+${graph.replace(/<\/script/gi, '<\\/script')}
 </script>
 </head>
 <body>

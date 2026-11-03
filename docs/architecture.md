@@ -56,6 +56,7 @@ law-study-platform/
 │   ├── app.js                #   搜索建议、目录跳转、复制条文、快捷键
 │   ├── tags.js               #   用户标签：条文侧栏与 /tags 集合页（localStorage）
 │   ├── marks.js              #   条文标注：正文高亮、可拖动编辑窗口与 /marks 汇总（localStorage）
+│   ├── graph.js              #   条文关系图谱：全屏对话框里的静态 SVG，可拖动/缩放/复位
 │   ├── portable-app.js         #   单文件站点入口：hash 路由 + 内嵌数据装载
 │   ├── static.js             #   静态站点检索增强（只在 dist/ 里加载）
 │   └── static-url.js         #   静态站点链接前缀改写（导出脚本与浏览器共用）

@@ -9,7 +9,7 @@
 ```bash
 npm run build     # 由 data/raw 构建 db/（约 2.3 秒）
 npm start         # http://127.0.0.1:3000
-npm test          # 85 项测试
+npm test          # 114 项测试
 npm run verify    # 数据完整性与引文可核性校验
 npm run stats     # 生成数据统计报表
 npm run export:static   # 导出可上传 GitHub Pages 的 dist/（见文档：静态部署）
