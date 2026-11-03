@@ -25,6 +25,12 @@ export function parseHash(hash) {
   return { pathname, search: q < 0 ? '' : route.slice(q), fragment };
 }
 
+export function routeHash(hash) {
+  const raw = String(hash || '');
+  if (!raw || raw === '#') return '#/';
+  return raw.startsWith('#/') ? raw : '';
+}
+
 export function queryOf(search) {
   const params = new URLSearchParams(search || '');
   const query = {};
@@ -118,8 +124,7 @@ export async function boot() {
     return;
   }
 
-  const routeHash = () => (document.location.hash.startsWith('#/') ? document.location.hash : '#/');
-  currentHash = routeHash();
+  currentHash = routeHash(document.location.hash);
   if (window.history && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
   window.addEventListener(
     'scroll',
@@ -129,16 +134,18 @@ export async function boot() {
     { passive: true },
   );
 
-  window.addEventListener('hashchange', () => {
+  const syncRoute = () => {
     positions.set(currentHash, window.scrollY);
-    if (document.location.hash.startsWith('#/')) {
-      try {
-        draw(db, document.location.hash);
-      } catch (error) {
-        document.body.innerHTML = `<p class="empty">页面渲染失败：${error.message}</p>`;
-      }
+    const next = routeHash(document.location.hash);
+    if (!next || next === currentHash) return;
+    try {
+      draw(db, next);
+    } catch (error) {
+      document.body.innerHTML = `<p class="empty">页面渲染失败：${error.message}</p>`;
     }
-  });
+  };
+  window.addEventListener('hashchange', syncRoute);
+  window.addEventListener('popstate', syncRoute);
 
   document.addEventListener('submit', (event) => {
     const form = event.target;
@@ -180,7 +187,7 @@ export async function boot() {
   });
 
   try {
-    draw(db, routeHash());
+    draw(db, routeHash(document.location.hash));
   } catch (error) {
     document.body.innerHTML = `<p class="empty">页面渲染失败：${error.message}</p>`;
   }

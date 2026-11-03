@@ -12,7 +12,7 @@ import zlib from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 
 import { getDb } from '../server/db.js';
-import { parseHash, queryOf, renderPage, stripScripts } from '../public/portable-app.js';
+import { parseHash, queryOf, renderPage, routeHash, stripScripts } from '../public/portable-app.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -38,6 +38,11 @@ test('hash 路由覆盖首页、条文、检索与 404', () => {
   assert.equal(parseHash('#/d/civil-code/585#toc').fragment, 'toc');
   assert.equal(parseHash('#/search?q=x').search, '?q=x');
   assert.deepEqual(queryOf('?scope=civil&scope=social&q=x'), { scope: ['civil', 'social'], q: 'x' });
+
+  assert.equal(routeHash(''), '#/', '没有 hash 的初始地址就是首页');
+  assert.equal(routeHash('#'), '#/');
+  assert.equal(routeHash('#/d/civil-code/585'), '#/d/civil-code/585');
+  assert.equal(routeHash('#sec-1'), '', '页内锚点不是路由');
 
   assert.match(renderPage(db, '#/').html, /法律学习平台/);
   assert.match(renderPage(db, '#/d/civil-code/585').html, /第五百八十五条/);
@@ -83,7 +88,7 @@ test('打包后的站点在 hash 改变时重新渲染', async () => {
   let body = '';
   const docListeners = {};
   const winListeners = {};
-  const location = { hash: '#/' };
+  const location = { hash: '' };
   const document = {
     title: '',
     location,
@@ -132,14 +137,28 @@ test('打包后的站点在 hash 改变时重新渲染', async () => {
   await new Promise((resolve) => setTimeout(resolve, 800));
 
   assert.match(body, /法律学习平台/, '首屏没有渲染');
+  assert.match(body, /class="hero"/, '双击打开时地址栏没有 hash，首屏应是首页');
   assert.equal((docListeners.hashchange || []).length, 0, 'hashchange 应监听在 window 上');
   assert.ok((winListeners.hashchange || []).length > 0, '没有监听 window 的 hashchange');
 
+  const hashchange = () => {
+    for (const listener of winListeners.hashchange) listener();
+  };
+
   location.hash = '#/d/civil-code/585';
-  for (const listener of winListeners.hashchange) listener();
+  hashchange();
   assert.match(body, /第五百八十五条/);
 
+  location.hash = '';
+  hashchange();
+  assert.match(body, /class="hero"/, '回退到没有 hash 的初始条目应重绘首页');
+
   location.hash = '#/search?q=' + encodeURIComponent('违约金');
-  for (const listener of winListeners.hashchange) listener();
+  hashchange();
   assert.match(body, /违约金/);
+
+  location.hash = '#sec-3';
+  hashchange();
+  assert.match(body, /违约金/, '页内锚点不应重新渲染页面');
+  assert.doesNotMatch(body, /class="hero"/);
 });

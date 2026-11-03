@@ -40,6 +40,8 @@ index.html#/notes?division=civil-commercial&level=key
 - 浏览器前进/后退可用；
 - 页内锚点（`#sec-…`）保持页面自身跳转，不会被当成路由。
 
+首页在历史里就是**没有 hash 的那一条**（双击打开时浏览器记录的原始条目）。`routeHash()` 把空 hash、`#` 都当成 `#/`，所以从任意页面回退到那条也能重绘首页；不能指望 `history.replaceState()` 把首条改写成 `#/`——`file://` 文档的 origin 是 `null`，Chrome 会直接抛 `SecurityError`。`hashchange` 与 `popstate` 都接到同一个 `syncRoute()`，因为个别 WebView 在 hash 被清空时不发 `hashchange`；路由相同时不重绘，页内锚点（`#sec-…`）也不重绘。
+
 ## 与服务端、`export:static` 的区别
 
 - `npm start`：Node 服务端渲染，按需读文件；
