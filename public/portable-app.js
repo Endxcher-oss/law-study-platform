@@ -6,6 +6,9 @@
 import { Database } from '../server/db.js';
 import * as pages from '../server/pages.js';
 
+let currentHash = '';
+const positions = new Map();
+
 export function parseHash(hash) {
   const raw = String(hash || '').replace(/^#/, '');
   const fragmentAt = raw.indexOf('#', 1);
@@ -90,15 +93,16 @@ export function stripScripts(html) {
   return html.replace(/<script\b(?![^>]*type="application\/json")[^>]*>[\s\S]*?<\/script>/gi, '');
 }
 
-function draw(db, hash) {
+function draw(db, hash, { reset = false } = {}) {
   const { html } = renderPage(db, hash);
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   const body = stripScripts(parsed.body.innerHTML).replace(/\bhref="\/(?!\/)/g, 'href="#/');
   document.title = parsed.title;
   document.body.innerHTML = body;
   window.dispatchEvent(new Event('dsh:rendered'));
+  currentHash = hash;
   const { fragment } = parseHash(hash);
-  if (fragment) {
+  if (fragment && !reset) {
     let target = null;
     try {
       target = document.getElementById(decodeURIComponent(fragment));
@@ -110,7 +114,8 @@ function draw(db, hash) {
       return;
     }
   }
-  window.scrollTo(0, 0);
+  if (reset) positions.delete(hash);
+  window.scrollTo(0, reset ? 0 : positions.get(hash) || 0);
 }
 
 export async function boot() {
@@ -126,8 +131,18 @@ export async function boot() {
 
   await settleBootArt();
   const routeHash = () => (document.location.hash.startsWith('#/') ? document.location.hash : '#/');
+  currentHash = routeHash();
+  if (window.history && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (currentHash) positions.set(currentHash, window.scrollY);
+    },
+    { passive: true },
+  );
 
   window.addEventListener('hashchange', () => {
+    positions.set(currentHash, window.scrollY);
     if (document.location.hash.startsWith('#/')) {
       try {
         draw(db, document.location.hash);
@@ -146,7 +161,7 @@ export async function boot() {
     const action = form.getAttribute('action') || '/search';
     const search = params.toString();
     const next = `#${action}${search ? `?${search}` : ''}`;
-    if (document.location.hash === next) draw(db, next);
+    if (document.location.hash === next) draw(db, next, { reset: true });
     else document.location.hash = next;
   });
 
