@@ -159,7 +159,21 @@ export async function boot() {
     if (top) {
       event.preventDefault();
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
     }
+    const anchor = event.target.closest('a[href^="#"]');
+    if (!anchor) return;
+    const href = anchor.getAttribute('href') || '';
+    if (!href || href === '#' || href.startsWith('#/')) return;
+    let target = null;
+    try {
+      target = document.getElementById(decodeURIComponent(href.slice(1)));
+    } catch {
+      target = null;
+    }
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
   try {
