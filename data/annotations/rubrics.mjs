@@ -1,5 +1,5 @@
 /**
- * 人工撰写的条文主旨（条旨）：字段与撰写口径见 docs/data-model.md。
+ * AIGC 生成的条文主旨（条旨）：字段与撰写口径见 docs/data-model.md。
  */
 
 export const rubrics = [

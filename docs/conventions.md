@@ -19,7 +19,7 @@
                                       └─ server/（只读内存索引）─► public/（渐进增强）
   ```
 
-- **只读约定**：`data/raw/` 与 `db/` 都不手改。改内容要么改 `data/annotations/*.mjs`（人工内容），要么改 `scripts/`（构建逻辑），然后 `npm run build`。
+- **只读约定**：`data/raw/` 与 `db/` 都不手改。改内容要么改 `data/annotations/*.mjs`（AIGC 内容），要么改 `scripts/`（构建逻辑），然后 `npm run build`。
 - `server/db.js` 是唯一的数据访问层：换存储（SQLite / ES）只要保持它的导出接口不变（见 `docs/extending.md`）。
 - **浏览器可加载的模块**：`server/html.js`、`server/search.js`、`scripts/lib/cn-num.js` 会被静态导出原样发布给浏览器，因此它们只能依赖标准 JS 与 `server/constants.js`（json/db 由调用方注入）。分层与导出规则见 [deploy.md](deploy.md)。
 - 页面渲染只用模板字符串 + 显式转义（`server/html.js`），不做字符串拼接式的“优化”。
@@ -36,7 +36,7 @@
 
 - **不臆造**：定位不到的引用不猜目标，保留原文写法并在“数据说明”里列出（`db/reports/build-report.json` 的 `unresolvedTop`）。
 - **关联分级可见**：`explicit` / `list` / `contextual` / `document` 四级可靠度直接展示给用户，不藏在后台（判定规则见 `docs/data-model.md`）。
-- **编辑层与官方正文分离**：条文 `text` 永远是官方原文；人工条旨（`db/rubrics.json`）只做渲染，正文里连一个 `【】` 都不许有（`verify` 强制）。
+- **编辑层与官方正文分离**：条文 `text` 永远是官方原文；AIGC 条旨（`db/rubrics.json`）只做渲染，正文里连一个 `【】` 都不许有（`verify` 强制）。
 - 用词以条文原文与司法解释原文为准；改写只在无法定位时以“说明”的形式出现。
 
 ## 命名与字段约定

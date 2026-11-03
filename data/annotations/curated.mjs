@@ -1,5 +1,5 @@
 /**
- * 人工撰写的疑难法条注解。字段与撰写规则见 docs/data-model.md、docs/quality.md。
+ * AIGC 生成的疑难法条注解。字段与撰写规则见 docs/data-model.md、docs/quality.md。
  */
 
 export const annotations = [

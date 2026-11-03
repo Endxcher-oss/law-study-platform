@@ -15,8 +15,8 @@ law-study-platform/
 │   │   └── LICENSE           #   语料来源与许可（CC0-1.0）
 │   ├── taxonomy/departments.json  # ★ 法律部门权威映射（docId → 部门）
 │   └── annotations/
-│       ├── curated.mjs       # ★ 人工撰写的疑难注解（唯一需要手写的业务文件）
-│       └── rubrics.mjs       # ★ 人工撰写的条文主旨（条旨）
+│       ├── curated.mjs       # ★ AIGC 生成的疑难注解（编辑层收录的业务文件）
+│       └── rubrics.mjs       # ★ AIGC 生成的条文主旨（条旨）
 ├── scripts/                  # 数据流水线（离线，可重复执行）
 │   ├── build-db.js           #   主构建：raw → db/
 │   ├── verify-db.js          #   数据校验（含注解引文逐字比对）
@@ -37,7 +37,7 @@ law-study-platform/
 │   ├── cases/gazette.json    #   公报裁判文书（445 件，独立收录、不与条文关联）
 │   ├── annotations/          #   curated.json / index.json
 │   ├── links.json            #   ★ 条文级关联表（2,717 条，合计 3,043 处提及）
-│   ├── rubrics.json          #   条文主旨（条旨，人工撰写的编辑层）
+│   ├── rubrics.json          #   条文主旨（条旨，AIGC 生成的编辑层）
 │   ├── tags.json             #   关联法条索引（文书/案例 → 法名与条号标签）
 │   ├── taxonomy.json         #   分类树（11 类，含每类文档/条文数）
 │   ├── taxonomy.map.json     #   文档 → 分类 id

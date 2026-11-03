@@ -8,7 +8,7 @@
 2. `data/taxonomy/departments.json`：把属于它的 docId 写进去；
 3. `npm run build && npm run verify`；`/classifications`、检索的 `scope` 选项与页面面包屑都从分类表读取，无需改前端。
 
-## 新增一条人工疑难注解
+## 新增一条 AIGC 疑难注解
 编辑 `data/annotations/curated.mjs`，照现有条目填 `question/analysis/points/pitfalls/basis[]`，然后：
 
 ```bash
