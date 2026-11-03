@@ -50,6 +50,32 @@ test('标注定位：优先用偏移，位置变了按前后文找回，找不�
   assert.equal(api.resolveAnchor('没有这两个字', { quote: '违约金' }), null);
 });
 
+test('多段选区：一段标注覆盖多个不连续片段，偏移失效时按前缀找回', () => {
+  const { api } = makeApi();
+  const plain = (v) => JSON.parse(JSON.stringify(v));
+  const text = '甲乙违约金丙丁定金戊己';
+  const a = text.indexOf('违约金');
+  const b = text.indexOf('定金');
+  const mark = {
+    id: 'm1', quote: '违约金', start: a,
+    segments: [
+      { start: a, quote: '违约金', prefix: '甲乙' },
+      { start: b, quote: '定金', prefix: '丙丁' },
+    ],
+  };
+  const hits = plain(api.anchorRanges(text, mark));
+  assert.deepEqual(hits.map((h) => [h.start, h.end]), [[a, a + 3], [b, b + 2]]);
+
+  const moved = plain(api.anchorRanges('序言 甲乙违约金丙丁定金', {
+    id: 'm2', quote: '违约金', start: 0,
+    segments: [
+      { start: 0, quote: '违约金', prefix: '甲乙' },
+      { start: 0, quote: '定金', prefix: '丙丁' },
+    ],
+  }));
+  assert.deepEqual(moved.map((h) => [h.start, h.end]), [[5, 8], [10, 12]]);
+});
+
 test('高亮区间：重叠合并为一整段并保留多个标注 id', () => {
   const { api } = makeApi();
   const merged = api.mergeSpans([

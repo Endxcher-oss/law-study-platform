@@ -194,6 +194,16 @@
     return null;
   }
 
+  function anchorRanges(text, mark) {
+    var segs = mark.segments && mark.segments.length ? mark.segments : [mark];
+    var out = [];
+    segs.forEach(function (s) {
+      var hit = resolveAnchor(text, s);
+      if (hit) out.push(hit);
+    });
+    return out;
+  }
+
   function mergeSpans(spans) {
     spans.sort(function (a, b) { return a.start - b.start || a.end - b.end; });
     var merged = [];
@@ -215,9 +225,9 @@
     var text = paras.map(function (p) { return p.textContent; }).join('');
     var spans = [];
     marks.forEach(function (m) {
-      var hit = resolveAnchor(text, m);
-      if (!hit) return;
-      spans.push({ start: hit.start, end: hit.end, ids: [m.id] });
+      anchorRanges(text, m).forEach(function (hit) {
+        spans.push({ start: hit.start, end: hit.end, ids: [m.id] });
+      });
     });
     var merged = mergeSpans(spans);
     var lineStart = 0;
@@ -562,23 +572,46 @@
   function selectionInfo(el) {
     var sel = root.getSelection && root.getSelection();
     if (!sel || !sel.rangeCount) return null;
-    var range = sel.getRangeAt(0);
-    if (range.collapsed) return null;
-    if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) return null;
-    var pre = doc.createRange();
-    pre.selectNodeContents(el);
-    pre.setEnd(range.startContainer, range.startOffset);
-    var start = pre.toString().length;
-    var quote = range.toString();
-    if (!quote.trim()) return null;
     var text = el.textContent || '';
+    var segments = [];
+    var rect = null;
+    for (var i = 0; i < sel.rangeCount; i++) {
+      var range = sel.getRangeAt(i);
+      if (range.collapsed) continue;
+      if (!el.contains(range.startContainer) || !el.contains(range.endContainer)) continue;
+      var quote = range.toString();
+      if (!quote.trim()) continue;
+      var pre = doc.createRange();
+      pre.selectNodeContents(el);
+      pre.setEnd(range.startContainer, range.startOffset);
+      var start = pre.toString().length;
+      segments.push({
+        start: start,
+        end: start + quote.length,
+        quote: quote,
+        prefix: text.slice(Math.max(0, start - 20), start),
+        suffix: text.slice(start + quote.length, start + quote.length + 20),
+      });
+      var box = range.getBoundingClientRect();
+      rect = rect
+        ? {
+            top: Math.min(rect.top, box.top),
+            left: Math.min(rect.left, box.left),
+            right: Math.max(rect.right, box.right),
+            bottom: Math.max(rect.bottom, box.bottom),
+          }
+        : box;
+    }
+    if (!segments.length) return null;
+    var first = segments[0];
     return {
-      start: start,
-      end: start + quote.length,
-      quote: quote,
-      prefix: text.slice(Math.max(0, start - 20), start),
-      suffix: text.slice(start + quote.length, start + quote.length + 20),
-      rect: range.getBoundingClientRect(),
+      start: first.start,
+      end: first.end,
+      quote: first.quote,
+      prefix: first.prefix,
+      suffix: first.suffix,
+      segments: segments,
+      rect: rect,
     };
   }
 
@@ -626,6 +659,7 @@
         articleId: ctx.articleId, docId: ctx.docId, law: ctx.law, number: ctx.number,
         slug: ctx.slug, date: ctx.date, category: ctx.category,
         quote: hit.quote, prefix: hit.prefix, suffix: hit.suffix, start: hit.start, end: hit.end,
+        segments: hit.segments && hit.segments.length > 1 ? hit.segments : undefined,
         body: '', createdAt: Date.now(), updatedAt: Date.now(),
       };
       put(load(), mark);
@@ -731,6 +765,7 @@
     toggleTarget: toggleTarget,
     sortMarks: sortMarks,
     uid: uid,
+    anchorRanges: anchorRanges,
   };
 
   root.LawMarks = api;
