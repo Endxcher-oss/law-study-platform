@@ -133,127 +133,140 @@
     });
   });
 
-  var hash = location.hash;
-  if (hash && hash.indexOf('#a') === 0) {
-    var el = document.querySelector(hash);
-    if (el) {
-      el.style.background = 'var(--accent-bg)';
-      el.style.borderRadius = '6px';
+  var tocHandler = null;
+  var tocHashHandler = null;
+
+  function initToc() {
+    var hash = location.hash;
+    if (hash && hash.indexOf('#a') === 0) {
+      var el = document.querySelector(hash);
+      if (el) {
+        el.style.background = 'var(--accent-bg)';
+        el.style.borderRadius = '6px';
+      }
     }
-  }
 
-  var panel = document.querySelector('.toc-panel');
-  var tree = document.querySelector('.section-tree');
+    var panel = document.querySelector('.toc-panel');
+    var tree = document.querySelector('.section-tree');
 
-  var narrow = window.matchMedia && window.matchMedia('(max-width: 960px)').matches;
+    var narrow = window.matchMedia && window.matchMedia('(max-width: 960px)').matches;
 
-  document.querySelectorAll('.toc-fold').forEach(function (fold) {
-    if (narrow) fold.open = false;
-  });
-
-  (function () {
-    var nav = document.querySelector('.site-nav');
-    if (!nav) return;
-    var active = nav.querySelector('.nav-link.is-active');
-    if (!active) return;
-    var box = nav.getBoundingClientRect();
-    var item = active.getBoundingClientRect();
-    if (item.right > box.right - 4) nav.scrollLeft += item.right - box.right + 4;
-    else if (item.left < box.left + 4) nav.scrollLeft -= box.left - item.left + 4;
-  })();
-
-  function nodeByIndex(idx) {
-    if (!tree) return null;
-    var nodes = tree.querySelectorAll('li[data-idx][data-count]');
-    var best = null;
-    for (var i = 0; i < nodes.length; i++) {
-      var from = Number(nodes[i].dataset.idx);
-      var count = Number(nodes[i].dataset.count);
-      if (idx < from || idx >= from + count) continue;
-      if (!best || count <= Number(best.dataset.count)) best = nodes[i];
-    }
-    return best;
-  }
-
-  function keepInPanel(node) {
-    if (!panel || !node) return;
-    var nr = node.getBoundingClientRect();
-    var pr = panel.getBoundingClientRect();
-    if (nr.top < pr.top + 8 || nr.bottom > pr.bottom - 8) {
-      panel.scrollTop += nr.top - pr.top - panel.clientHeight / 2 + nr.height / 2;
-    }
-  }
-
-  function syncTree(node) {
-    var chain = [];
-    for (var d = node.parentElement; d && d !== tree.parentElement; d = d.parentElement) {
-      if (d.tagName === 'DETAILS') chain.push(d);
-    }
-    tree.querySelectorAll('details').forEach(function (det) {
-      var want = chain.indexOf(det) !== -1 || det.dataset.keep === '1';
-      if (det.open !== want) det.open = want;
-    });
-  }
-
-  function reveal(idx, follow) {
-    var node = nodeByIndex(idx);
-    if (!node) return;
-    syncTree(node);
-    if (follow) keepInPanel(node);
-    if (tree.dataset.at === node.dataset.idx) return;
-    tree.dataset.at = node.dataset.idx;
-    tree.querySelectorAll('a.is-current').forEach(function (a) { a.classList.remove('is-current'); });
-    tree.querySelectorAll('a.is-on-path').forEach(function (a) { a.classList.remove('is-on-path'); });
-    var link = node.querySelector('a');
-    if (link) link.classList.add('is-current');
-    for (var p = node.parentElement; p && p !== tree.parentElement; p = p.parentElement) {
-      if (p.tagName !== 'DETAILS') continue;
-      var sum = p.querySelector('summary > a');
-      if (sum) sum.classList.add('is-on-path');
-    }
-  }
-
-  if (tree) {
-    tree.addEventListener('click', function (e) {
-      var sum = e.target.closest ? e.target.closest('summary') : null;
-      var det = sum ? sum.parentElement : null;
-      if (!det || det.tagName !== 'DETAILS') return;
-      if (det.open) delete det.dataset.keep;
-      else det.dataset.keep = '1';
+    document.querySelectorAll('.toc-fold').forEach(function (fold) {
+      if (narrow) fold.open = false;
     });
 
-    var anchored = hash && /^#a[\w-]+$/.test(hash) ? document.getElementById(hash.slice(1)) : null;
-    if (anchored && anchored.dataset.idx !== undefined) {
-      reveal(Number(anchored.dataset.idx), true);
-    } else {
-      keepInPanel(tree.querySelector('a.is-current'));
+    (function () {
+      var nav = document.querySelector('.site-nav');
+      if (!nav) return;
+      var active = nav.querySelector('.nav-link.is-active');
+      if (!active) return;
+      var box = nav.getBoundingClientRect();
+      var item = active.getBoundingClientRect();
+      if (item.right > box.right - 4) nav.scrollLeft += item.right - box.right + 4;
+      else if (item.left < box.left + 4) nav.scrollLeft -= box.left - item.left + 4;
+    })();
+
+    function nodeByIndex(idx) {
+      if (!tree) return null;
+      var nodes = tree.querySelectorAll('li[data-idx][data-count]');
+      var best = null;
+      for (var i = 0; i < nodes.length; i++) {
+        var from = Number(nodes[i].dataset.idx);
+        var count = Number(nodes[i].dataset.count);
+        if (idx < from || idx >= from + count) continue;
+        if (!best || count <= Number(best.dataset.count)) best = nodes[i];
+      }
+      return best;
     }
 
-    window.addEventListener('hashchange', function () {
-      var h = location.hash;
-      if (!h || h.indexOf('#a') !== 0) return;
-      var t = document.getElementById(h.slice(1));
-      if (t && t.dataset.idx !== undefined) reveal(Number(t.dataset.idx), true);
-    });
+    function keepInPanel(node) {
+      if (!panel || !node) return;
+      var nr = node.getBoundingClientRect();
+      var pr = panel.getBoundingClientRect();
+      if (nr.top < pr.top + 8 || nr.bottom > pr.bottom - 8) {
+        panel.scrollTop += nr.top - pr.top - panel.clientHeight / 2 + nr.height / 2;
+      }
+    }
 
-    var probes = document.querySelectorAll('.toc-article[data-idx]');
-    if (probes.length) {
-      var ticking = false;
-      var spy = function () {
-        ticking = false;
-        var best = probes[0];
-        for (var i = 0; i < probes.length; i++) {
-          if (probes[i].getBoundingClientRect().top <= 120) best = probes[i];
-          else break;
-        }
-        reveal(Number(best.dataset.idx), true);
+    function syncTree(node) {
+      var chain = [];
+      for (var d = node.parentElement; d && d !== tree.parentElement; d = d.parentElement) {
+        if (d.tagName === 'DETAILS') chain.push(d);
+      }
+      tree.querySelectorAll('details').forEach(function (det) {
+        var want = chain.indexOf(det) !== -1 || det.dataset.keep === '1';
+        if (det.open !== want) det.open = want;
+      });
+    }
+
+    function reveal(idx, follow) {
+      var node = nodeByIndex(idx);
+      if (!node) return;
+      syncTree(node);
+      if (follow) keepInPanel(node);
+      if (tree.dataset.at === node.dataset.idx) return;
+      tree.dataset.at = node.dataset.idx;
+      tree.querySelectorAll('a.is-current').forEach(function (a) { a.classList.remove('is-current'); });
+      tree.querySelectorAll('a.is-on-path').forEach(function (a) { a.classList.remove('is-on-path'); });
+      var link = node.querySelector('a');
+      if (link) link.classList.add('is-current');
+      for (var p = node.parentElement; p && p !== tree.parentElement; p = p.parentElement) {
+        if (p.tagName !== 'DETAILS') continue;
+        var sum = p.querySelector('summary > a');
+        if (sum) sum.classList.add('is-on-path');
+      }
+    }
+
+    if (tocHandler) window.removeEventListener('scroll', tocHandler);
+    if (tocHashHandler) window.removeEventListener('hashchange', tocHashHandler);
+
+    if (tree) {
+      tree.addEventListener('click', function (e) {
+        var sum = e.target.closest ? e.target.closest('summary') : null;
+        var det = sum ? sum.parentElement : null;
+        if (!det || det.tagName !== 'DETAILS') return;
+        if (det.open) delete det.dataset.keep;
+        else det.dataset.keep = '1';
+      });
+
+      var anchored = hash && /^#a[\w-]+$/.test(hash) ? document.getElementById(hash.slice(1)) : null;
+      if (anchored && anchored.dataset.idx !== undefined) {
+        reveal(Number(anchored.dataset.idx), true);
+      } else {
+        keepInPanel(tree.querySelector('a.is-current'));
+      }
+
+      tocHashHandler = function () {
+        var h = location.hash;
+        if (!h || h.indexOf('#a') !== 0) return;
+        var t = document.getElementById(h.slice(1));
+        if (t && t.dataset.idx !== undefined) reveal(Number(t.dataset.idx), true);
       };
-      window.addEventListener('scroll', function () {
-        if (!ticking) {
-          ticking = true;
-          requestAnimationFrame(spy);
-        }
-      }, { passive: true });
+      window.addEventListener('hashchange', tocHashHandler);
+
+      var probes = document.querySelectorAll('.toc-article[data-idx]');
+      if (probes.length) {
+        var ticking = false;
+        var spy = function () {
+          ticking = false;
+          var best = probes[0];
+          for (var i = 0; i < probes.length; i++) {
+            if (probes[i].getBoundingClientRect().top <= 120) best = probes[i];
+            else break;
+          }
+          reveal(Number(best.dataset.idx), true);
+        };
+        tocHandler = function () {
+          if (!ticking) {
+            ticking = true;
+            requestAnimationFrame(spy);
+          }
+        };
+        window.addEventListener('scroll', tocHandler, { passive: true });
+      }
     }
   }
+
+  initToc();
+  window.addEventListener('dsh:rendered', initToc);
 })();
