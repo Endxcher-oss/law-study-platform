@@ -505,7 +505,8 @@ test('条文页：司法解释平铺条号与强度，派生摘要和注解内�
   assert.ok(sec, '应有司法解释区');
   assert.match(sec[0], /<h2>关联的司法解释（\d+ 件 \/ \d+ 处）<\/h2>/);
   assert.ok(!sec[0].includes('<details'), '司法解释区不应折叠');
-  assert.ok(!sec[0].includes('interp-article-text'), '司法解释区不应铺条文原文');
+  assert.match(sec[0], /<p class="interp-text">/, '司法解释区直接展示该条条文');
+  assert.match(sec[0], /<a class="interp-num" href="\/d\/sfjs-[^"]+\/\d+">第/, '条号链到司法解释条文页');
   assert.match(sec[0], /<ul class="legend">/, '强度说明并入该区');
   assert.match(sec[0], /处提及/);
 
@@ -516,6 +517,21 @@ test('条文页：司法解释平铺条号与强度，派生摘要和注解内�
   const at = (id) => annotated.body.indexOf(`id="${id}"`);
   assert.ok(at('sec-notes') > 0 && at('sec-interps') > at('sec-notes') && at('sec-cases') > at('sec-interps'), '顺序：疑难注解 → 司法解释 → 指导性案例');
   assert.match(annotated.body, /<h2>关联的指导性案例（\d+ 件）<\/h2>/);
+});
+
+test('条文页：整篇引用显示为全文并链到文书页，不展示整篇原文', async () => {
+  const onlyFull = await html('/d/civil-procedure-law/233');
+  assert.equal(onlyFull.status, 200);
+  assert.ok(onlyFull.body.includes('id="sec-interps"'), '整篇引用仍应有司法解释区');
+  assert.match(onlyFull.body, /<a class="interp-num" href="\/d\/sfjs-[^"]+">全文<\/a>/, '全文链到文书页');
+  assert.ok(!onlyFull.body.includes('/search?q=sfjs-'), '不应退化成按 id 检索');
+
+  const mixed = await html('/d/civil-procedure-law/111');
+  assert.ok(mixed.body.includes('id="sec-interps"'), '有条号引用时应保留司法解释区');
+  assert.match(mixed.body, /<a class="interp-num" href="\/d\/sfjs-[^"]+\/\d+">第[^<]+条<\/a>/, '显示司法解释的具体条号');
+  assert.match(mixed.body, /<p class="interp-text">/, '并直接展示条文内容');
+  const sec = mixed.body.match(/<section class="block interp-block" id="sec-interps">[\s\S]*?<\/section>/)[0];
+  assert.ok(!/(全文<\/a>[\s\S]{0,80}interp-text)/.test(sec), '整篇引用不铺整篇原文');
 });
 
 test('相关指导性案例列表不重复条号；案例页的关联法条用条文正式条号', async () => {
@@ -685,4 +701,13 @@ test('关系图谱：条文页给出以本条为圆心的图数据', async () =>
   assert.ok(graph.nodes.some((n) => n.kind === 'case'), '应包含指导性案例节点');
   assert.ok(graph.nodes.some((n) => n.kind === 'article' && n.law.includes('盗窃')), '应包含司法解释条文');
   assert.ok(graph.nodes.every((n) => n.href && n.href.startsWith('/')), '节点都应带站内链接');
+
+  const full = await html('/d/civil-procedure-law/233');
+  const rawFull = full.body.match(/<script type="application\/json" class="graph-data">([\s\S]*?)<\/script>/);
+  assert.ok(rawFull, '全为全文引用时仍应有图数据');
+  const graphFull = JSON.parse(rawFull[1]);
+  const fullNode = graphFull.nodes.find((n) => n.number === '全文');
+  assert.ok(fullNode, '图谱也应包含全文引用节点');
+  assert.match(fullNode.href, /^\/d\/sfjs-[^/]+$/, '全文节点链到文书页');
+  assert.equal(graphFull.edges.length, graphFull.nodes.length - 1);
 });

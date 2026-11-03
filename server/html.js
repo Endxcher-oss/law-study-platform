@@ -22,9 +22,11 @@ export function articleUrl(docId, slug) {
 }
 
 export function articleIdUrl(articleId) {
-  const m = String(articleId).match(/^(.*)-(\d{3,})(?:-(\d+))?$/);
+  const id = String(articleId);
+  if (id.endsWith('-full')) return `/d/${encodeURIComponent(id.slice(0, -5))}/0`;
+  const m = id.match(/^(.*)-(\d{3,})(?:-(\d+))?$/);
   if (m) return `/d/${encodeURIComponent(m[1])}/${m[3] ? `${Number(m[2])}-${m[3]}` : Number(m[2])}`;
-  return `/search?q=${encodeURIComponent(articleId)}`;
+  return `/search?q=${encodeURIComponent(id)}`;
 }
 
 export const docUrl = (id) => `/d/${encodeURIComponent(id)}`;

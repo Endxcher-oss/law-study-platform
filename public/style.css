@@ -458,8 +458,11 @@ h3 { font-size: 17px; }
 .interp-groups { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
 .interp-group { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--bg); }
 .interp-group h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 14.5px; }
-.interp-articles { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.interp-articles > li { display: flex; gap: 6px; align-items: center; font-size: 13.5px; }
+.interp-articles { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.interp-articles > li { font-size: 13.5px; }
+.interp-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.interp-num { font-weight: 600; }
+.interp-text { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid var(--line); color: var(--ink-muted); font-size: 13px; line-height: 1.75; white-space: pre-line; }
 .interp-block .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; }
 .interp-block .legend li { padding: 0; }
 

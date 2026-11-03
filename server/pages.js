@@ -668,7 +668,12 @@ function relationGraph(db, article, doc, interps, outgoing, cases) {
       kind: 'article',
       law: lawLabel(item.docId, item.docShortTitle),
       number: item.displayNumber || '',
-      href: item.articleSlug ? articleUrl(item.docId, item.articleSlug) : docUrl(item.docId),
+      href:
+        item.displayNumber === '全文'
+          ? docUrl(item.docId)
+          : item.articleSlug
+            ? articleUrl(item.docId, item.articleSlug)
+            : docUrl(item.docId),
     });
     link(item.articleId, article.id);
   }
@@ -859,7 +864,9 @@ function interpBlock(db, article, interps) {
     <h3><a href="${docUrl(docId)}">${esc(list[0].docShortTitle)}</a></h3>
     <ul class="interp-articles">${list
       .map(
-        (i) => `<li><a href="${articleIdUrl(i.articleId)}">${esc(i.displayNumber)}</a>${confBadge(i.confidence)}<span class="muted small">${i.mentions > 1 ? `${i.mentions} 处提及` : '1 处提及'}</span></li>`,
+        (i) => `<li><div class="interp-line"><a class="interp-num" href="${i.displayNumber === '全文' ? docUrl(i.docId) : articleIdUrl(i.articleId)}">${esc(i.displayNumber)}</a>${confBadge(i.confidence)}<span class="muted small">${i.mentions > 1 ? `${i.mentions} 处提及` : '1 处提及'}</span></div>${
+          i.articleText && i.displayNumber !== '全文' ? `<p class="interp-text">${esc(i.articleText)}</p>` : ''
+        }</li>`,
       )
       .join('')}</ul>
   </li>`,
