@@ -280,6 +280,13 @@ h3 { font-size: 17px; }
 .badge-source { background: var(--accent-bg); color: var(--accent); border-color: var(--accent-line); }
 .badge-auto { background: var(--badge-auto-bg); color: var(--badge-auto-ink); border-color: var(--badge-auto-line); }
 .badge-relation { background: var(--field); color: var(--ink-soft); border-color: var(--line-strong); }
+.badge-aigc {
+  background: linear-gradient(100deg, #5b6ee1, #a04bd3, #e45c9a, #f0924b, #5b6ee1);
+  background-size: 220% 100%; color: #fff; border-color: transparent;
+  animation: aigc-flow 5s linear infinite;
+}
+@keyframes aigc-flow { from { background-position: 0 0; } to { background-position: 220% 0; } }
+@media (prefers-reduced-motion: reduce) { .badge-aigc { animation: none; } }
 
 .page-head { padding: 6px 0 2px; }
 .page-head h1 { margin-bottom: .3em; }
@@ -427,6 +434,12 @@ h3 { font-size: 17px; }
 .legend li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
 
 .annotation { border-left: 4px solid var(--accent); }
+.curated-annotation { position: relative; border-left: 0; padding-left: 24px; }
+.curated-annotation::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
+  background: linear-gradient(180deg, #5b6ee1, #a04bd3, #e45c9a, #f0924b);
+}
 .annotation-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .annotation-head h2 { margin: 0; }
 .annotation-topic { font-size: 18px; margin-top: 10px; color: var(--accent); }

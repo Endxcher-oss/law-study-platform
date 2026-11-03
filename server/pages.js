@@ -87,7 +87,7 @@ export function homePage(db) {
     ${statCard('收录文件', c.documents, '法律 / 行政法规 / 司法解释')}
     ${statCard('法条条文', c.articles, '逐条结构化')}
     ${statCard('条文级关联', c.links, c.linkMentions ? `合计 ${c.linkMentions} 处提及` : '法条 ↔ 司法解释')}
-    ${statCard('疑难注解', c.annotations, '人工撰写')}
+    ${statCard('疑难注解', c.annotations, 'AIGC')}
     ${statCard('指导性案例', c.cases, '裁判要点与关联法条')}
     ${statCard('裁判文书', c.gazette, '《最高人民法院公报》，独立收录')}
   </div>
@@ -459,7 +459,7 @@ ${
     statCard('涉及法律', cov.cited.docs, '部'),
     statCard('引用条文', cov.cited.articles, '条'),
     statCard('条文级关联', cov.cited.links, '处'),
-    statCard('疑难注解', cov.annotations.curated, '人工撰写'),
+    statCard('疑难注解', cov.annotations.curated, 'AIGC'),
     statCard('指导性案例', cov.cases, '件'),
   ].join('')}</div>
   ${cov.cited.interpLinks ? `<p class="muted">除法律法规外，另有 ${cov.cited.interpLinks} 处引用其他司法解释。</p>` : ''}
@@ -701,7 +701,7 @@ ${crumbs([...breadcrumbTrail(db, doc), { label: article.displayNumber }])}
       <div class="annotation-head">
         <h2>疑难注解</h2>
         ${levelBadge(curated.level)}
-        <span class="badge badge-source">人工撰写</span>
+        <span class="badge badge-aigc">AIGC</span>
       </div>
       <h3 class="annotation-topic">${esc(curated.topic)}</h3>
       ${curated.question ? `<p class="annotation-question"><strong>问题</strong>${esc(curated.question)}</p>` : ''}
@@ -901,7 +901,7 @@ export function notesPage(db, query) {
 ${crumbs([{ label: '首页', href: '/' }, { label: '疑难注解' }])}
 <section class="page-head">
   <h1>疑难条文注解</h1>
-  <p class="muted">人工撰写的注解共 ${db.curatedAnnotations.length} 条：说明疑难所在、给出适用要点与易错点，并逐条附上作为依据的司法解释原文（引文与库中条文逐一比对）。</p>
+  <p class="muted">AIGC 生成的注解共 ${db.curatedAnnotations.length} 条：说明疑难所在、给出适用要点与易错点，并逐条附上作为依据的司法解释原文（引文与库中条文逐一比对）。</p>
   <div class="domain-nav">
     <a class="chip${division === 'all' ? ' is-active' : ''}" href="/notes">全部 <em>${db.curatedAnnotations.length}</em></a>
     ${byDivision.map(({ d, n }) => `<a class="chip${division === d.id ? ' is-active' : ''}" href="/notes?division=${d.id}">${esc(d.name)} <em>${n}</em></a>`).join('')}
@@ -1174,7 +1174,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '关于数据' }])}
   <p>带“之”的条号（如“第十七条之一”）、款/项（“第二款”“第（二）项”）都会被保留为附加信息；条文内部“本法”“本解释”指示的自引用单独标记，不计入“被司法解释引用”。</p>
 
   <h2>4. 疑难注解</h2>
-  <p>注解全部由人工撰写（<code>data/annotations/curated.mjs</code>）：说明疑难点、给出要点与易错点，并逐条附上依据的司法解释原文。构建时会校验引文是否为库中条文的原文子串，避免转述失真。</p>
+  <p>注解全部由 AIGC 生成，收录在编辑层 <code>data/annotations/curated.mjs</code>：说明疑难点、给出要点与易错点，并逐条附上依据的司法解释原文。构建时会校验引文是否为库中条文的原文子串，避免转述失真。</p>
 
   <h2>5. 检索</h2>
   <p>中文按二元组（bigram）切分、英文与数字按词元切分，配合覆盖率阈值、连续短语加权与字段权重（标题 &gt; 注解 &gt; 正文）排序；支持按分类、单部法律限定范围，支持相关度、颁布时间、法律位阶、注解优先等排序方式。不引入分词与检索引擎依赖，语料规模下线性扫描即可在毫秒级返回。</p>
@@ -1183,7 +1183,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '关于数据' }])}
   <ul>
     <li>条文级关联由规则抽取，个别“同句推断”的关联可能张冠李戴，条文页已用标签区分，请以原文为准。</li>
     <li>仅收录公开文本，不含地方性法规、部门规章与本平台之外的司法文件（如《关于依法适用正当防卫制度的指导意见》）。</li>
-    <li>人工注解覆盖范围有限（当前 ${db.curatedAnnotations.length} 条），其余条文以原文与关联的司法解释为主。</li>
+    <li>AIGC 注解覆盖范围有限（当前 ${db.curatedAnnotations.length} 条），其余条文以原文与关联的司法解释为主。</li>
     <li>本平台为学习工具，内容不构成法律意见，引用请以官方发布文本为准。</li>
   </ul>
 
