@@ -364,8 +364,10 @@
     if (!picker) return;
     if (!pendingBox) { picker.hidden = true; return; }
     var top = pendingBox.top - root.scrollY;
-    if (top - 46 < 8 || top > root.innerHeight) { picker.hidden = true; return; }
-    picker.style.top = Math.round(top - 46) + 'px';
+    var bottom = pendingBox.bottom - root.scrollY;
+    if (bottom < 0 || top > root.innerHeight) { picker.hidden = true; return; }
+    var y = Math.min(Math.max(8, bottom + 10), root.innerHeight - 46);
+    picker.style.top = Math.round(y) + 'px';
     picker.style.left = Math.round((pendingBox.left + pendingBox.right) / 2) + 'px';
     picker.hidden = false;
   }
