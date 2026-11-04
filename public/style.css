@@ -864,7 +864,16 @@ html.is-mark-locked, html.is-mark-locked body { overflow: hidden; }
   max-height: 42%; overflow: hidden;
 }
 .mark-cite[hidden] { display: none; }
+.mark-cite-head { display: flex; align-items: center; gap: 6px; }
+.mark-cite-close {
+  flex: none; width: 28px; height: 28px; padding: 0;
+  border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg-alt); color: var(--ink-muted);
+  font-size: 16px; line-height: 1; cursor: pointer;
+}
+.mark-cite-close:hover { border-color: var(--accent); color: var(--accent); }
 .mark-cite-input {
+  flex: 1; min-width: 0;
   width: 100%; box-sizing: border-box; padding: 5px 9px;
   border: 1px solid var(--line-strong); border-radius: 6px;
   background: var(--field); color: var(--ink); font: inherit; font-size: 13px;
@@ -880,5 +889,6 @@ html.is-mark-locked, html.is-mark-locked body { overflow: hidden; }
 .mark-cite-empty { margin: 2px 4px; font-size: 12px; color: var(--ink-muted); }
 .mark-window.is-compact .mark-cite { max-height: 55%; }
 .mark-window.is-compact .mark-cite-input { font-size: 16px; padding: 8px 10px; }
+.mark-window.is-compact .mark-cite-close { width: 34px; height: 34px; font-size: 18px; }
 .mark-window.is-compact .mark-cite-label { font-size: 15px; }
 .mark-window.is-compact .mark-cite-item { padding: 9px 10px; }

@@ -425,14 +425,17 @@
       '<button type="button" class="mark-tool" data-cmd="quote" title="引用">❝</button>',
       '<button type="button" class="mark-tool" data-cmd="code" title="行内代码">&lt;/&gt;</button>',
       '<button type="button" class="mark-tool" data-cmd="pre" title="代码块">{ }</button>',
-      '<button type="button" class="mark-tool" data-cmd="link" title="链接">↗</button>',
+      '<button type="button" class="mark-tool" data-cmd="link" title="链接 / 取消链接">↗</button>',
       '<button type="button" class="mark-tool" data-cmd="cite" title="引用条文">§</button>',
       '<span class="mark-tool-sep"></span>',
       '<button type="button" class="mark-tool" data-cmd="undo" title="撤销">↶</button>',
       '<button type="button" class="mark-tool" data-cmd="redo" title="重做">↷</button>',
       '</div>',
       '<div class="mark-cite" hidden>',
+      '<div class="mark-cite-head">',
       '<input type="search" class="mark-cite-input" placeholder="搜条文，如“违约金”“585”" aria-label="检索要引用的条文">',
+      '<button type="button" class="mark-cite-close" title="关闭引用" aria-label="关闭引用">×</button>',
+      '</div>',
       '<ul class="mark-cite-list" role="listbox" aria-label="检索结果"></ul>',
       '<p class="mark-cite-empty" hidden></p>',
       '</div>',
@@ -495,6 +498,11 @@
     } else {
       citeBtn.hidden = true;
     }
+
+    win.querySelector('.mark-cite-close').addEventListener('click', function (e) {
+      e.preventDefault();
+      closeCite(true);
+    });
 
     var citeInput = win.querySelector('.mark-cite-input');
     citeInput.addEventListener('input', function () {
@@ -566,8 +574,14 @@
     } else if (name === 'code') {
       toggleInlineCode(sel);
     } else if (name === 'link') {
-      var url = root.prompt('链接地址（http 或 https）', 'https://');
-      if (url && /^https?:\/\//i.test(url)) doc.execCommand('createLink', false, url);
+      var node = blockNode(sel);
+      var anchor = node && node.closest ? node.closest('a') : null;
+      if (anchor) {
+        doc.execCommand('unlink', false, null);
+      } else {
+        var url = root.prompt('链接地址（http 或 https）', 'https://');
+        if (url && /^https?:\/\//i.test(url)) doc.execCommand('createLink', false, url);
+      }
     }
     scheduleSave();
     updateTools();
@@ -674,6 +688,7 @@
   function closeEditor() {
     saveCurrent();
     closeCite(false);
+    citeRange = null;
     if (win) win.hidden = true;
     current = null;
     lockScroll(false);
@@ -722,6 +737,14 @@
     win.classList.add('is-focused');
     editor.focus();
     updateTools();
+  }
+
+  function outsideCiteClick(e) {
+    var panel = citePanel();
+    if (!panel || panel.hidden) return;
+    var target = e.target;
+    if (target && target.closest && (target.closest('.mark-cite') || target.closest('.mark-tool[data-cmd="cite"]'))) return;
+    closeCite(false);
   }
 
   function citeSource() {
@@ -801,19 +824,30 @@
     return tail;
   }
 
+  function markCiteActive(active) {
+    var btn = win && win.querySelector('.mark-tool[data-cmd="cite"]');
+    if (btn) btn.classList.toggle('is-active', !!active);
+  }
+
   function openCite() {
     var panel = citePanel();
     if (!panel || !citeSource()) return;
+    if (!panel.hidden) {
+      closeCite(true);
+      return;
+    }
     citeRange = caretRange();
     panel.hidden = false;
     panel.querySelector('.mark-cite-input').value = '';
     citeSeq += 1;
     renderCite([], '');
+    markCiteActive(true);
     panel.querySelector('.mark-cite-input').focus();
   }
 
   function closeCite(focus) {
     var panel = citePanel();
+    markCiteActive(false);
     if (!panel || panel.hidden) return;
     panel.hidden = true;
     citeItems = [];
@@ -843,6 +877,7 @@
       sel.addRange(range);
     }
     doc.execCommand('insertHTML', false, html);
+    citeRange = null;
     scheduleSave();
     updateTools();
   }
@@ -1105,6 +1140,7 @@
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState === 'hidden' && win && !win.hidden) saveCurrent();
     });
+    doc.addEventListener('click', outsideCiteClick);
     root.addEventListener('dsh:rendered', function () {
       initArticle();
       initMarksPage();
