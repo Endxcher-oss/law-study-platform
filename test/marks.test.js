@@ -120,6 +120,11 @@ test('条文引用：站内链接只认 /d/<docId>/<slug>，序列化取规范�
   };
   const para = { nodeType: 1, tagName: 'P', childNodes: [link], querySelectorAll: () => [] };
   assert.equal(api.serialize({ childNodes: [para] }), '[《民法典》第五百八十五条](/d/civil-code/585)');
+  assert.equal(
+    api.serialize({ childNodes: [link] }),
+    '[《民法典》第五百八十五条](/d/civil-code/585)',
+    '引用直接落在编辑器根节点时也不能拍扁成纯文本',
+  );
 
   const portable = makeApi({ portable: true }).api;
   const portableHtml = portable.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');

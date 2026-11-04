@@ -174,6 +174,8 @@
     return inner;
   }
 
+  var INLINE_TAGS = { a: 1, strong: 1, b: 1, em: 1, i: 1, code: 1, span: 1, br: 1 };
+
   function serialize(container) {
     var out = [];
     Array.prototype.forEach.call(container.childNodes, function (node) {
@@ -184,6 +186,10 @@
       }
       if (node.nodeType !== 1) return;
       var tag = node.tagName.toLowerCase();
+      if (INLINE_TAGS[tag]) {
+        out.push(inlineMd(node));
+        return;
+      }
       var inner = Array.prototype.map.call(node.childNodes, inlineMd).join('').trim();
       if (!inner && tag !== 'br') return;
       if (tag === 'h1') out.push('# ' + inner);
@@ -510,6 +516,14 @@
       if (item) insertCite(item);
     });
 
+    editor.addEventListener('click', function (e) {
+      var link = e.target.closest('a.cite');
+      if (!link) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      followCite(link.getAttribute('href'));
+    });
+
     var head = win.querySelector('[data-mark-drag]');
     head.addEventListener('pointerdown', function (e) {
       if (win.classList.contains('is-compact')) return;
@@ -806,6 +820,14 @@
     citeIndex = -1;
     if (citeTimer) { root.clearTimeout(citeTimer); citeTimer = null; }
     if (focus && editor) editor.focus();
+  }
+
+  function followCite(href) {
+    if (!href) return;
+    saveCurrent();
+    closeEditor();
+    if (href.charAt(0) === '#') root.location.hash = href;
+    else root.location.assign(href);
   }
 
   function insertCite(item) {
