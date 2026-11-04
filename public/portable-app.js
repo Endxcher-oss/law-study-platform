@@ -4,6 +4,7 @@
  */
 
 import { Database } from '../server/db.js';
+import { suggest } from '../server/search.js';
 import * as pages from '../server/pages.js';
 
 let currentHash = '';
@@ -123,6 +124,7 @@ export async function boot() {
     document.body.innerHTML = `<p class="empty">数据装载失败：${error.message}</p>`;
     return;
   }
+  window.__DSH_CITE = (q) => suggest(db, String(q || ''));
 
   currentHash = routeHash(document.location.hash);
   if (window.history && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';

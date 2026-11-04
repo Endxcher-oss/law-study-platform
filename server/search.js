@@ -452,6 +452,7 @@ export function suggest(db, q, limit = 8) {
   const articles = res.items.slice(0, limit).map((r) => ({
     docId: r.docId,
     articleId: r.id,
+    slug: r.slug,
     docShortTitle: r.docShortTitle,
     displayNumber: r.displayNumber,
     snippet: r.snippet ? r.snippet.html.replace(/<[^>]+>/g, '') : (r.text || '').slice(0, 80),

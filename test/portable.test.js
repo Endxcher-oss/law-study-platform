@@ -161,4 +161,9 @@ test('打包后的站点在 hash 改变时重新渲染', async () => {
   hashchange();
   assert.match(body, /违约金/, '页内锚点不应重新渲染页面');
   assert.doesNotMatch(body, /class="hero"/);
+
+  assert.equal(typeof window.__DSH_CITE, 'function', '单文件版要把条文检索接给标注的引用按钮');
+  const cites = window.__DSH_CITE('违约金').articles.filter((a) => a.kind === 'article');
+  assert.ok(cites.length > 0, '引用检索没有返回条文');
+  assert.ok(cites[0].slug, '引用需要用 slug 拼 /d/<docId>/<slug>');
 });

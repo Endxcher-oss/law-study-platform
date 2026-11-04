@@ -14,6 +14,11 @@
   var picker = null;
   var pendingBox = null;
   var editorComposing = false;
+  var citeRange = null;
+  var citeTimer = null;
+  var citeItems = [];
+  var citeIndex = -1;
+  var citeSeq = 0;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -70,8 +75,16 @@
   function inline(s) {
     var t = esc(s);
     t = t.replace(/`([^`]+)`/g, function (_, c) { return '<code>' + c + '</code>'; });
-    t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (_, txt, url) {
-      return '<a href="' + url + '" target="_blank" rel="noopener">' + txt + '</a>';
+    t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (all, txt, url) {
+      var cite = citeOf(url);
+      if (cite) {
+        return '<a class="cite" href="' + articleHref(cite.docId, cite.slug) + '" data-cite="' + cite.path +
+          '" title="Ctrl / Cmd + 点击打开条文">' + txt + '</a>';
+      }
+      if (/^https?:\/\//i.test(url)) {
+        return '<a href="' + url + '" target="_blank" rel="noopener">' + txt + '</a>';
+      }
+      return all;
     });
     t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     t = t.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
@@ -156,7 +169,7 @@
     if (tag === 'strong' || tag === 'b') return '**' + inner + '**';
     if (tag === 'em' || tag === 'i') return '*' + inner + '*';
     if (tag === 'code') return '`' + inner + '`';
-    if (tag === 'a') return '[' + inner + '](' + (node.getAttribute('href') || '') + ')';
+    if (tag === 'a') return '[' + inner + '](' + (node.getAttribute('data-cite') || node.getAttribute('href') || '') + ')';
     if (tag === 'br') return '\n';
     return inner;
   }
@@ -323,6 +336,12 @@
     return base + path;
   }
 
+  function citeOf(url) {
+    var m = String(url || '').match(/^#?(?:\/[A-Za-z0-9_.-]+)*\/d\/([A-Za-z0-9_-]+)\/(\d+(?:-\d+)?)$/);
+    if (!m) return null;
+    return { docId: m[1], slug: m[2], path: '/d/' + m[1] + '/' + m[2] };
+  }
+
   // ---------- 编辑窗口 ----------
 
   function geometry() {
@@ -401,9 +420,15 @@
       '<button type="button" class="mark-tool" data-cmd="code" title="行内代码">&lt;/&gt;</button>',
       '<button type="button" class="mark-tool" data-cmd="pre" title="代码块">{ }</button>',
       '<button type="button" class="mark-tool" data-cmd="link" title="链接">↗</button>',
+      '<button type="button" class="mark-tool" data-cmd="cite" title="引用条文">§</button>',
       '<span class="mark-tool-sep"></span>',
       '<button type="button" class="mark-tool" data-cmd="undo" title="撤销">↶</button>',
       '<button type="button" class="mark-tool" data-cmd="redo" title="重做">↷</button>',
+      '</div>',
+      '<div class="mark-cite" hidden>',
+      '<input type="search" class="mark-cite-input" placeholder="搜条文，如“违约金”“585”" aria-label="检索要引用的条文">',
+      '<ul class="mark-cite-list" role="listbox" aria-label="检索结果"></ul>',
+      '<p class="mark-cite-empty" hidden></p>',
       '</div>',
       '<div class="mark-editor" contenteditable="true" data-placeholder="写点什么……" aria-label="标注内容"></div>',
       '<div class="mark-win-foot"><span class="mark-status" data-mark-status></span>',
@@ -449,8 +474,40 @@
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
       btn.addEventListener('click', function (e) {
         e.preventDefault();
-        runCommand(btn.getAttribute('data-cmd'));
+        var cmd = btn.getAttribute('data-cmd');
+        if (cmd === 'cite') return;
+        runCommand(cmd);
       });
+    });
+
+    var citeBtn = win.querySelector('.mark-tool[data-cmd="cite"]');
+    if (citeSource()) {
+      citeBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        openCite();
+      });
+    } else {
+      citeBtn.hidden = true;
+    }
+
+    var citeInput = win.querySelector('.mark-cite-input');
+    citeInput.addEventListener('input', function () {
+      var q = citeInput.value.trim();
+      if (citeTimer) { root.clearTimeout(citeTimer); citeTimer = null; }
+      if (!q) { citeSeq += 1; renderCite([], ''); return; }
+      citeTimer = root.setTimeout(function () { queryCite(q); }, 150);
+    });
+    citeInput.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setCiteIndex(citeIndex + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); setCiteIndex(citeIndex - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (citeIndex >= 0) insertCite(citeItems[citeIndex]); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCite(true); }
+    });
+    win.querySelector('.mark-cite-list').addEventListener('click', function (e) {
+      var li = e.target.closest('.mark-cite-item');
+      if (!li) return;
+      var item = citeItems[Number(li.getAttribute('data-index'))];
+      if (item) insertCite(item);
     });
 
     var head = win.querySelector('[data-mark-drag]');
@@ -602,6 +659,7 @@
 
   function closeEditor() {
     saveCurrent();
+    closeCite(false);
     if (win) win.hidden = true;
     current = null;
     lockScroll(false);
@@ -644,10 +702,126 @@
     editor.innerHTML = mark.body ? mdToHtml(mark.body) : '';
     setStatus('自动保存');
     hidePicker();
+    closeCite(false);
     applyLayout();
     win.hidden = false;
     win.classList.add('is-focused');
     editor.focus();
+    updateTools();
+  }
+
+  function citeSource() {
+    if (typeof root.__DSH_CITE === 'function') return root.__DSH_CITE;
+    var base = doc && doc.body && doc.body.dataset ? doc.body.dataset.base : '';
+    if (base || !root.fetch || !root.Promise) return null;
+    return function (q) {
+      return root.fetch('/api/suggest?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
+        .then(function (res) { return res.ok ? res.json() : null; });
+    };
+  }
+
+  function citePanel() {
+    return win ? win.querySelector('.mark-cite') : null;
+  }
+
+  function renderCite(items, q) {
+    var panel = citePanel();
+    if (!panel) return;
+    citeItems = items;
+    citeIndex = items.length ? 0 : -1;
+    panel.querySelector('.mark-cite-list').innerHTML = items.map(function (item, i) {
+      var label = '《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber);
+      var snippet = item.snippet ? esc(String(item.snippet).slice(0, 60)) : '';
+      return '<li role="option" aria-selected="' + (i === 0 ? 'true' : 'false') + '" class="mark-cite-item' +
+        (i === 0 ? ' is-active' : '') + '" data-index="' + i + '">' +
+        '<span class="mark-cite-label">' + label + '</span>' +
+        (snippet ? '<span class="mark-cite-snippet">' + snippet + '</span>' : '') +
+        '</li>';
+    }).join('');
+    var empty = panel.querySelector('.mark-cite-empty');
+    empty.textContent = '没有匹配的条文';
+    empty.hidden = !q || !!items.length;
+  }
+
+  function setCiteIndex(next) {
+    if (!citeItems.length) return;
+    citeIndex = (next + citeItems.length) % citeItems.length;
+    var list = citePanel().querySelector('.mark-cite-list');
+    Array.prototype.forEach.call(list.children, function (li, i) {
+      li.classList.toggle('is-active', i === citeIndex);
+      li.setAttribute('aria-selected', i === citeIndex ? 'true' : 'false');
+    });
+  }
+
+  function queryCite(q) {
+    var source = citeSource();
+    if (!source) return;
+    var mine = ++citeSeq;
+    var apply = function (data) {
+      if (mine !== citeSeq) return;
+      var items = data && data.articles
+        ? data.articles.filter(function (a) { return a.kind === 'article' && a.slug; })
+        : [];
+      renderCite(items, q);
+    };
+    var out;
+    try {
+      out = source(q);
+    } catch (err) {
+      apply(null);
+      return;
+    }
+    if (out && typeof out.then === 'function') out.then(apply, function () { apply(null); });
+    else apply(out);
+  }
+
+  function caretRange() {
+    var sel = root.getSelection && root.getSelection();
+    if (sel && sel.rangeCount) {
+      var live = sel.getRangeAt(0);
+      if (editor.contains(live.startContainer) && editor.contains(live.endContainer)) return live.cloneRange();
+    }
+    var tail = doc.createRange();
+    tail.selectNodeContents(editor);
+    tail.collapse(false);
+    return tail;
+  }
+
+  function openCite() {
+    var panel = citePanel();
+    if (!panel || !citeSource()) return;
+    citeRange = caretRange();
+    panel.hidden = false;
+    panel.querySelector('.mark-cite-input').value = '';
+    citeSeq += 1;
+    renderCite([], '');
+    panel.querySelector('.mark-cite-input').focus();
+  }
+
+  function closeCite(focus) {
+    var panel = citePanel();
+    if (!panel || panel.hidden) return;
+    panel.hidden = true;
+    citeItems = [];
+    citeIndex = -1;
+    if (citeTimer) { root.clearTimeout(citeTimer); citeTimer = null; }
+    if (focus && editor) editor.focus();
+  }
+
+  function insertCite(item) {
+    if (!item || !editor) return;
+    var html = '<a class="cite" href="' + articleHref(item.docId, item.slug) + '" data-cite="/d/' + item.docId + '/' + item.slug +
+      '" title="Ctrl / Cmd + 点击打开条文">《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber) + '</a>';
+    var range = citeRange || caretRange();
+    closeCite(false);
+    editor.focus();
+    var sel = root.getSelection && root.getSelection();
+    if (sel) {
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+    doc.execCommand('insertHTML', false, html);
+    scheduleSave();
     updateTools();
   }
 
@@ -930,6 +1104,7 @@
     pruneMarks: pruneMarks,
     toolFlags: toolFlags,
     layoutOf: layoutOf,
+    citeOf: citeOf,
     toggleTarget: toggleTarget,
     sortMarks: sortMarks,
     uid: uid,

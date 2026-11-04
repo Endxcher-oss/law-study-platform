@@ -8,9 +8,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
 
-function makeApi() {
+function makeApi(options = {}) {
   const data = new Map();
   const window = {
+    __DSH_PORTABLE: !!options.portable,
     localStorage: {
       getItem: (k) => (data.has(k) ? data.get(k) : null),
       setItem: (k, v) => data.set(k, String(v)),
@@ -96,6 +97,34 @@ test('小屏判定：粗指针或窄于等于 760px 走全屏编辑', () => {
   assert.equal(api.layoutOf({ coarse: false, width: 760 }), 'fullscreen');
   assert.equal(api.layoutOf({ coarse: false, width: 1024 }), 'floating');
   assert.equal(api.layoutOf(), 'floating');
+});
+
+test('条文引用：站内链接只认 /d/<docId>/<slug>，序列化取规范路径', () => {
+  const { api } = makeApi();
+  assert.deepEqual(JSON.parse(JSON.stringify(api.citeOf('/d/civil-code/585'))), { docId: 'civil-code', slug: '585', path: '/d/civil-code/585' });
+  assert.equal(api.citeOf('#/d/civil-code/585').docId, 'civil-code');
+  assert.equal(api.citeOf('/law-study-platform/d/civil-code/120-1').slug, '120-1');
+  assert.equal(api.citeOf('https://example.com/d/civil-code/585'), null, '外站链接不算条文引用');
+  assert.equal(api.citeOf('javascript:alert(1)'), null);
+
+  const html = api.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
+  assert.match(html, /class="cite"/);
+  assert.match(html, /data-cite="\/d\/civil-code\/585"/);
+  assert.doesNotMatch(html, /target="_blank"/, '站内引用不新开标签页');
+  assert.match(html, /title="Ctrl \/ Cmd \+ 点击打开条文"/);
+  assert.equal(api.mdToHtml('[民法典](https://example.com)'), '<p><a href="https://example.com" target="_blank" rel="noopener">民法典</a></p>');
+
+  const link = {
+    nodeType: 1, tagName: 'A', childNodes: [{ nodeType: 3, nodeValue: '《民法典》第五百八十五条' }],
+    getAttribute: (name) => (name === 'data-cite' ? '/d/civil-code/585' : '#/d/civil-code/585'),
+  };
+  const para = { nodeType: 1, tagName: 'P', childNodes: [link], querySelectorAll: () => [] };
+  assert.equal(api.serialize({ childNodes: [para] }), '[《民法典》第五百八十五条](/d/civil-code/585)');
+
+  const portable = makeApi({ portable: true }).api;
+  const portableHtml = portable.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
+  assert.match(portableHtml, /href="#\/d\/civil-code\/585"/, '单文件版渲染成 hash 路由');
+  assert.match(portableHtml, /data-cite="\/d\/civil-code\/585"/, '规范路径与部署形态无关');
 });
 
 test('标注存储：增删、按条文汇总、按标注数与最近修改排序', () => {
