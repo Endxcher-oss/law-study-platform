@@ -86,11 +86,13 @@
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
+    var active = document.activeElement;
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable;
+    if (e.key === '/' && !typing) {
       var box = document.querySelector('.header-search input[type=search], .search-row input[type=search]');
       if (box) { e.preventDefault(); box.focus(); box.select(); }
     }
-    if (e.key === 'Escape' && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
+    if (e.key === 'Escape' && active.tagName === 'INPUT') active.blur();
   });
 
   var multis = document.querySelectorAll('.multi-select');
