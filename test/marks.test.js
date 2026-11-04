@@ -111,7 +111,7 @@ test('条文引用：站内链接只认 /d/<docId>/<slug>，序列化取规范�
   assert.match(html, /class="cite"/);
   assert.match(html, /data-cite="\/d\/civil-code\/585"/);
   assert.doesNotMatch(html, /target="_blank"/, '站内引用不新开标签页');
-  assert.match(html, /title="Ctrl \/ Cmd \+ 点击打开条文"/);
+  assert.match(html, /title="Ctrl \/ Cmd \+ 点击在新标签页打开"/);
   assert.equal(api.mdToHtml('[民法典](https://example.com)'), '<p><a href="https://example.com" target="_blank" rel="noopener">民法典</a></p>');
 
   const link = {

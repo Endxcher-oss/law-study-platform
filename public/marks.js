@@ -79,7 +79,7 @@
       var cite = citeOf(url);
       if (cite) {
         return '<a class="cite" href="' + articleHref(cite.docId, cite.slug) + '" data-cite="' + cite.path +
-          '" title="Ctrl / Cmd + 点击打开条文">' + txt + '</a>';
+          '" title="Ctrl / Cmd + 点击在新标签页打开">' + txt + '</a>';
       }
       if (/^https?:\/\//i.test(url)) {
         return '<a href="' + url + '" target="_blank" rel="noopener">' + txt + '</a>';
@@ -859,6 +859,18 @@
   function followCite(href) {
     if (!href) return;
     saveCurrent();
+    var opened = null;
+    if (typeof root.open === 'function') {
+      try {
+        opened = root.open(href, '_blank');
+      } catch (err) {
+        opened = null;
+      }
+    }
+    if (opened) {
+      try { opened.opener = null; } catch (err) { /* 同源限制，忽略 */ }
+      return;
+    }
     closeEditor();
     if (href.charAt(0) === '#') root.location.hash = href;
     else root.location.assign(href);
@@ -867,7 +879,7 @@
   function insertCite(item) {
     if (!item || !editor) return;
     var html = '<a class="cite" href="' + articleHref(item.docId, item.slug) + '" data-cite="/d/' + item.docId + '/' + item.slug +
-      '" title="Ctrl / Cmd + 点击打开条文">《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber) + '</a>';
+      '" title="Ctrl / Cmd + 点击在新标签页打开">《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber) + '</a>';
     var range = citeRange || caretRange();
     closeCite(false);
     editor.focus();
