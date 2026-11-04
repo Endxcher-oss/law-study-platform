@@ -11,6 +11,9 @@
   var win = null;
   var current = null;
   var saveTimer = null;
+  var picker = null;
+  var pendingBox = null;
+  var editorComposing = false;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -20,6 +23,18 @@
 
   function uid() {
     return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function layoutOf(opts) {
+    var coarse = !!(opts && opts.coarse);
+    var width = opts && typeof opts.width === 'number' ? opts.width : Infinity;
+    return coarse || width <= 760 ? 'fullscreen' : 'floating';
+  }
+
+  function currentLayout() {
+    var coarse = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
+    var width = typeof root.innerWidth === 'number' ? root.innerWidth : Infinity;
+    return layoutOf({ coarse: coarse, width: width });
   }
 
   function load() {
@@ -311,6 +326,7 @@
   // ---------- 编辑窗口 ----------
 
   function geometry() {
+    if (currentLayout() === 'fullscreen') return null;
     try {
       var raw = root.localStorage && root.localStorage.getItem(WIN_KEY);
       var g = raw ? JSON.parse(raw) : null;
@@ -320,12 +336,42 @@
   }
 
   function saveGeometry() {
-    if (!win) return;
+    if (!win || currentLayout() === 'fullscreen') return;
     try {
       root.localStorage.setItem(WIN_KEY, JSON.stringify({
         left: win.offsetLeft, top: win.offsetTop, width: win.offsetWidth, height: win.offsetHeight,
       }));
     } catch (err) { /* ignore */ }
+  }
+
+  function ensurePicker() {
+    if (picker && picker.isConnected) return picker;
+    picker = doc.createElement('button');
+    picker.type = 'button';
+    picker.className = 'mark-pick';
+    picker.hidden = true;
+    picker.textContent = '标注';
+    picker.setAttribute('aria-label', '给选中的文字添加标注');
+    picker.addEventListener('click', function (e) {
+      e.preventDefault();
+      createMarkFromSelection();
+    });
+    doc.body.appendChild(picker);
+    return picker;
+  }
+
+  function placePicker() {
+    if (!picker) return;
+    if (!pendingBox) { picker.hidden = true; return; }
+    var top = pendingBox.top - root.scrollY;
+    if (top - 46 < 8 || top > root.innerHeight) { picker.hidden = true; return; }
+    picker.style.top = Math.round(top - 46) + 'px';
+    picker.style.left = Math.round((pendingBox.left + pendingBox.right) / 2) + 'px';
+    picker.hidden = false;
+  }
+
+  function hidePicker() {
+    if (picker) picker.hidden = true;
   }
 
   function ensureWindow() {
@@ -336,6 +382,7 @@
     win.hidden = true;
     win.setAttribute('role', 'dialog');
     win.setAttribute('aria-label', '条文标注');
+    win.setAttribute('aria-modal', 'false');
     win.innerHTML = [
       '<div class="mark-win-head" data-mark-drag>',
       '<span class="mark-win-title">标注</span>',
@@ -371,11 +418,29 @@
     });
     win.querySelector('.mark-close').addEventListener('click', closeEditor);
     win.querySelector('[data-mark-delete]').addEventListener('click', deleteCurrent);
-    editor.addEventListener('input', function () { scheduleSave(); updateTools(); });
+    editor.addEventListener('input', function () {
+      if (editorComposing) return;
+      scheduleSave();
+      updateTools();
+    });
+    editor.addEventListener('compositionstart', function () { editorComposing = true; });
+    editor.addEventListener('compositionend', function () {
+      editorComposing = false;
+      scheduleSave();
+    });
     editor.addEventListener('keyup', updateTools);
     editor.addEventListener('mouseup', updateTools);
     editor.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
+    });
+    win.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !win.classList.contains('is-compact')) return;
+      var items = win.querySelectorAll('button, [contenteditable="true"]');
+      if (!items.length) return;
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
     });
 
     win.querySelectorAll('.mark-tool').forEach(function (btn) {
@@ -388,6 +453,7 @@
 
     var head = win.querySelector('[data-mark-drag]');
     head.addEventListener('pointerdown', function (e) {
+      if (win.classList.contains('is-compact')) return;
       if (e.target.closest('button')) return;
       var startX = e.clientX;
       var startY = e.clientY;
@@ -523,11 +589,12 @@
 
   function deleteCurrent() {
     if (saveTimer) { root.clearTimeout(saveTimer); saveTimer = null; }
-    if (!current) { if (win) win.hidden = true; return; }
+    if (!current) { if (win) win.hidden = true; lockScroll(false); return; }
     var store = load();
     if (current.mark.id) remove(store, current.mark.id);
     current = null;
     if (win) { win.hidden = true; win.classList.remove('is-focused'); }
+    lockScroll(false);
     refreshPage();
   }
 
@@ -535,20 +602,47 @@
     saveCurrent();
     if (win) win.hidden = true;
     current = null;
+    lockScroll(false);
     refreshPage();
   }
 
-  function openEditor(mark, rect) {
-    if (current) saveCurrent();
-    ensureWindow();
-    current = { mark: mark };
-    editor.innerHTML = mark.body ? mdToHtml(mark.body) : '';
-    setStatus('自动保存');
+  function lockScroll(lock) {
+    if (!doc) return;
+    doc.documentElement.classList.toggle('is-mark-locked', !!lock);
+  }
+
+  function applyLayout() {
+    if (!win) return;
+    var compact = currentLayout() === 'fullscreen';
+    win.classList.toggle('is-compact', compact);
+    win.setAttribute('aria-modal', compact ? 'true' : 'false');
+    var hint = win.querySelector('.mark-win-hint');
+    if (hint) hint.textContent = compact ? '关闭即保存' : '拖动标题栏移动 · 右下角缩放';
+    if (compact) {
+      win.style.left = '';
+      win.style.top = '';
+      win.style.width = '';
+      win.style.height = '';
+      lockScroll(true);
+      return;
+    }
+    var rect = (current && current.rect) || { left: 16, right: 16, top: 90, bottom: 90 };
     var g = geometry();
     win.style.left = Math.max(8, Math.min(root.innerWidth - 320, (g ? g.left : rect.left))) + 'px';
     win.style.top = Math.max(8, Math.min(root.innerHeight - 240, (g ? g.top : rect.bottom + 10))) + 'px';
     win.style.width = (g ? g.width : 380) + 'px';
     win.style.height = (g ? g.height : 280) + 'px';
+    lockScroll(false);
+  }
+
+  function openEditor(mark, rect) {
+    if (current) saveCurrent();
+    ensureWindow();
+    current = { mark: mark, rect: rect };
+    editor.innerHTML = mark.body ? mdToHtml(mark.body) : '';
+    setStatus('自动保存');
+    hidePicker();
+    applyLayout();
     win.hidden = false;
     win.classList.add('is-focused');
     editor.focus();
@@ -625,46 +719,90 @@
   }
 
   var selectionUpdate = null;
+  var pendingSelection = null;
+  var articleEl = null;
+
+  function createMarkFromSelection() {
+    var el = articleEl;
+    var hit = pendingSelection;
+    if (!el || !hit) return;
+    var ctx = articleContext(el);
+    var mark = {
+      id: uid(),
+      articleId: ctx.articleId, docId: ctx.docId, law: ctx.law, number: ctx.number,
+      slug: ctx.slug, date: ctx.date, category: ctx.category,
+      quote: hit.quote, prefix: hit.prefix, suffix: hit.suffix, start: hit.start, end: hit.end,
+      segments: hit.segments && hit.segments.length > 1 ? hit.segments : undefined,
+      body: '', createdAt: Date.now(), updatedAt: Date.now(),
+    };
+    put(load(), mark);
+    refreshArticle(el);
+    pendingSelection = null;
+    pendingBox = null;
+    hidePicker();
+    openEditor(mark, hit.rect);
+  }
 
   function initArticle() {
+    if (win && !win.hidden) closeEditor();
     if (selectionUpdate) {
-      doc.removeEventListener('selectionchange', selectionUpdate);
-      doc.removeEventListener('mouseup', selectionUpdate);
+      selectionUpdate();
       selectionUpdate = null;
     }
     var el = doc.getElementById('article-text');
     var btn = doc.getElementById('mark-pencil');
     if (!el || !btn) return;
-    var fine = !root.matchMedia || root.matchMedia('(pointer: fine)').matches;
-    if (!fine) return;
+    articleEl = el;
+    pendingSelection = null;
+    pendingBox = null;
+    hidePicker();
     btn.hidden = false;
-    var pending = null;
+    ensurePicker();
+    var raf = root.requestAnimationFrame || function (fn) { return root.setTimeout(fn, 16); };
+    var queued = false;
+
+    function read() {
+      pendingSelection = selectionInfo(el);
+      btn.classList.toggle('is-ready', !!pendingSelection);
+      var rect = pendingSelection && pendingSelection.rect;
+      pendingBox = rect
+        ? {
+            top: rect.top + root.scrollY,
+            bottom: rect.bottom + root.scrollY,
+            left: rect.left + root.scrollX,
+            right: rect.right + root.scrollX,
+          }
+        : null;
+      placePicker();
+    }
 
     function update() {
-      pending = selectionInfo(el);
-      btn.classList.toggle('is-ready', !!pending);
+      if (queued) return;
+      queued = true;
+      raf(function () {
+        queued = false;
+        read();
+      });
     }
+
+    function reposition() {
+      placePicker();
+    }
+
     doc.addEventListener('selectionchange', update);
     doc.addEventListener('mouseup', update);
-    selectionUpdate = update;
+    root.addEventListener('scroll', reposition, { passive: true });
+    selectionUpdate = function () {
+      doc.removeEventListener('selectionchange', update);
+      doc.removeEventListener('mouseup', update);
+      root.removeEventListener('scroll', reposition);
+    };
 
     btn.addEventListener('click', function (e) {
       e.preventDefault();
-      update();
-      if (!selectionInfo(el)) return;
-      var hit = selectionInfo(el);
-      var ctx = articleContext(el);
-      var mark = {
-        id: uid(),
-        articleId: ctx.articleId, docId: ctx.docId, law: ctx.law, number: ctx.number,
-        slug: ctx.slug, date: ctx.date, category: ctx.category,
-        quote: hit.quote, prefix: hit.prefix, suffix: hit.suffix, start: hit.start, end: hit.end,
-        segments: hit.segments && hit.segments.length > 1 ? hit.segments : undefined,
-        body: '', createdAt: Date.now(), updatedAt: Date.now(),
-      };
-      put(load(), mark);
-      refreshArticle(el);
-      openEditor(mark, hit.rect);
+      if (currentLayout() !== 'fullscreen') read();
+      if (!pendingSelection) return;
+      createMarkFromSelection();
     });
 
     el.addEventListener('click', function (e) {
@@ -736,12 +874,39 @@
     renderMarksPage();
   }
 
+  function syncViewport() {
+    if (!doc) return;
+    var vv = root.visualViewport;
+    var height = vv ? vv.height : root.innerHeight || 0;
+    var top = vv ? vv.offsetTop : 0;
+    doc.documentElement.style.setProperty('--mark-vh', Math.round(height) + 'px');
+    doc.documentElement.style.setProperty('--mark-vt', Math.round(top) + 'px');
+  }
+
+  function onViewportChange() {
+    syncViewport();
+    if (win && !win.hidden) applyLayout();
+  }
+
   function boot() {
     if (!doc) return;
     pruneMarks(load());
     doc.addEventListener('selectionchange', updateTools);
     initArticle();
     initMarksPage();
+    syncViewport();
+    root.addEventListener('resize', onViewportChange);
+    root.addEventListener('orientationchange', onViewportChange);
+    if (root.visualViewport) {
+      root.visualViewport.addEventListener('resize', onViewportChange);
+      root.visualViewport.addEventListener('scroll', onViewportChange);
+    }
+    root.addEventListener('pagehide', function () {
+      if (win && !win.hidden) saveCurrent();
+    });
+    doc.addEventListener('visibilitychange', function () {
+      if (doc.visibilityState === 'hidden' && win && !win.hidden) saveCurrent();
+    });
     root.addEventListener('dsh:rendered', function () {
       initArticle();
       initMarksPage();
@@ -762,6 +927,7 @@
     groupMarks: groupMarks,
     pruneMarks: pruneMarks,
     toolFlags: toolFlags,
+    layoutOf: layoutOf,
     toggleTarget: toggleTarget,
     sortMarks: sortMarks,
     uid: uid,

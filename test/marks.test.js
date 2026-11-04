@@ -89,6 +89,15 @@ test('高亮区间：重叠合并为一整段并保留多个标注 id', () => {
   ]);
 });
 
+test('小屏判定：粗指针或窄于等于 760px 走全屏编辑', () => {
+  const { api } = makeApi();
+  assert.equal(api.layoutOf({ coarse: true, width: 1280 }), 'fullscreen');
+  assert.equal(api.layoutOf({ coarse: false, width: 390 }), 'fullscreen');
+  assert.equal(api.layoutOf({ coarse: false, width: 760 }), 'fullscreen');
+  assert.equal(api.layoutOf({ coarse: false, width: 1024 }), 'floating');
+  assert.equal(api.layoutOf(), 'floating');
+});
+
 test('标注存储：增删、按条文汇总、按标注数与最近修改排序', () => {
   const { api } = makeApi();
   const store = api.load();
