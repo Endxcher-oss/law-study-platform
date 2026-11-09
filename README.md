@@ -37,6 +37,8 @@ npm run export:portable   # 导出单文件离线站点 dist-portable/index.html
 | 全局检索：范围、排序、查询写法、实现要点 | [docs/search.md](docs/search.md) |
 | 网页 GUI：页面清单与条文页结构 | [docs/web-ui.md](docs/web-ui.md) |
 | 单文件离线站点：一份 HTML 带走整站 | [docs/portable-file.md](docs/portable-file.md) |
+| 离线语义检索：方案、架构与实施阶段 | [docs/rag-plan.md](docs/rag-plan.md) |
+| 离线语义检索：验收标准与流程 | [docs/rag-acceptance.md](docs/rag-acceptance.md) |
 | HTTP JSON API | [docs/api.md](docs/api.md) |
 | 质量保障：`verify` 校验什么、测试覆盖 | [docs/quality.md](docs/quality.md) |
 | 如何扩展：加法条、加分类、加注解、换存储 | [docs/extending.md](docs/extending.md) |
