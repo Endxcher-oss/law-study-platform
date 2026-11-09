@@ -1240,7 +1240,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '关于数据' }])}
   <p>条文正文取自 <a href="https://flk.npc.gov.cn/" target="_blank" rel="noopener">国家法律法规数据库</a> 的公开文本，经 <code>chinese-law-corpus</code>（CC0-1.0）项目整理为逐条结构化语料；司法解释与指导性案例来自最高人民法院公开发布。本平台不修改条文正文，仅做结构化、分类与关联。</p>
   <p>收录情况：${c.documents} 部文件（法律与宪法 ${c.codes} 部、行政法规 ${c.regulations} 部、司法解释 ${c.interpretations} 部），共 ${c.articles} 条条文；构建 ${c.links} 条条文级关联、${c.annotations} 条注解、${c.cases} 件指导性案例${c.rubrics ? `，另有 ${c.rubrics} 条 AIGC 生成的条文主旨` : ''}。</p>
   <p>另独立收录《最高人民法院公报》裁判文书 ${c.gazette} 件（2003 年以来，含裁判摘要与文书全文，见<a href="/gazettes">裁判文书</a>）。这批文书只保留客观元数据与正文，<strong>不与法条建立条文级关联</strong>，也不参与默认的条文检索（检索页勾选“只搜索裁判文书”时可全文检索）。</p>
-  <p>本平台源码以 MIT 许可发布（见页脚“源码”链接），静态站点由 GitHub Actions 构建并发布到 Pages。</p>
+  <p>本平台源码以 MIT 许可发布（见页脚“源码”链接）。</p>
 
   <h2>2. 分类体系</h2>
   <p>法律按八个法律部门归类：宪法相关法、刑法、民法商法、行政法、经济法、社会法、生态环境法、诉讼与非诉讼程序法；司法解释、行政法规、指导性案例按文件类别各自成类。每部法律归入哪个部门，以 <code>data/taxonomy/departments.json</code> 的逐篇映射为准；分类名称与顺序见 <code>scripts/lib/taxonomy.js</code>。</p>

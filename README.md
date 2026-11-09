@@ -2,17 +2,15 @@
 
 用 **Node.js（零运行时依赖）** 搭的 B/S 学习平台：把法律条文与最高人民法院司法解释整理成结构化数据库（`db/`），在它们之间建立**条文级关联**，对疑难条文给出**注解 + 依据**，并提供**全局检索**与一套纯 HTML 的网页 GUI。
 
-> 在线站点：<https://endxcher-oss.github.io/law-study-platform/>（GitHub Pages 静态导出，检索在浏览器内完成，详见[静态部署](docs/deploy.md)）
-
 ## 快速开始
 
 ```bash
 npm run build     # 由 data/raw 构建 db/（约 2.3 秒）
 npm start         # http://127.0.0.1:3000
-npm test          # 114 项测试
+npm test          # 116 项测试
 npm run verify    # 数据完整性与引文可核性校验
 npm run stats     # 生成数据统计报表
-npm run export:static   # 导出可上传 GitHub Pages 的 dist/（见文档：静态部署）
+npm run export:portable   # 导出单文件离线站点 dist-portable/index.html（见文档：单文件离线站点）
 ```
 
 `PORT=8080 npm start` 换端口；`HOST=0.0.0.0` 对外监听；`LOG=0` 关闭请求日志。
@@ -38,7 +36,6 @@ npm run export:static   # 导出可上传 GitHub Pages 的 dist/（见文档：�
 | 司法解释如何“挂”到法条下、注解怎么生成 | [docs/interp-linking.md](docs/interp-linking.md) |
 | 全局检索：范围、排序、查询写法、实现要点 | [docs/search.md](docs/search.md) |
 | 网页 GUI：页面清单与条文页结构 | [docs/web-ui.md](docs/web-ui.md) |
-| 静态部署到 GitHub Pages：导出、前缀、静态检索 | [docs/deploy.md](docs/deploy.md) |
 | 单文件离线站点：一份 HTML 带走整站 | [docs/portable-file.md](docs/portable-file.md) |
 | HTTP JSON API | [docs/api.md](docs/api.md) |
 | 质量保障：`verify` 校验什么、测试覆盖 | [docs/quality.md](docs/quality.md) |
@@ -51,12 +48,11 @@ npm run export:static   # 导出可上传 GitHub Pages 的 dist/（见文档：�
 ```
 law-study-platform/
 ├── data/      只读语料 data/raw/ + AIGC 生成的注解 data/annotations/curated.mjs
-├── scripts/   离线数据流水线（build-db / verify-db / stats / export-static + lib/）
+├── scripts/   离线数据流水线（build-db / verify-db / stats / export-portable + lib/）
 ├── db/        构建产物：结构化数据库（只读，随时可重建）
 ├── server/    原生 http 服务端：路由、索引、检索、页面渲染、JSON API
-├── public/    前端增强（style.css / app.js / static.js；禁用 JS 也能用）
-├── test/      node:test 测试（85 项）
-├── dist/      静态导出产物（不入库，由 GitHub Actions 构建并发布）
+├── public/    前端增强（style.css / app.js / tags.js / marks.js / graph.js；禁用 JS 也能用）
+├── test/      node:test 测试（116 项）
 └── docs/      详细文档
 ```
 

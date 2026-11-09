@@ -42,18 +42,16 @@ index.html#/notes?division=civil-commercial&level=key
 
 首页在历史里就是**没有 hash 的那一条**（双击打开时浏览器记录的原始条目）。`routeHash()` 把空 hash、`#` 都当成 `#/`，所以从任意页面回退到那条也能重绘首页；不能指望 `history.replaceState()` 把首条改写成 `#/`——`file://` 文档的 origin 是 `null`，Chrome 会直接抛 `SecurityError`。`hashchange` 与 `popstate` 都接到同一个 `syncRoute()`，因为个别 WebView 在 hash 被清空时不发 `hashchange`；路由相同时不重绘，页内锚点（`#sec-…`）也不重绘。
 
-## 与服务端、`export:static` 的区别
+## 与 `npm start` 的区别
 
 - `npm start`：Node 服务端渲染，按需读文件；
-- `npm run export:static`：每个页面导出成独立 HTML，多文件，需要 HTTP 托管（GitHub Pages）；
 - `npm run export:portable`：单文件、`file://` 直接打开，代价是首屏要解压并建索引，整库产物约 11 MB。
 
 ## 已知边界
 
 - 需要支持 `DecompressionStream` 的浏览器（Chrome 80+、Firefox 113+、Safari 16.4+）；
 - 不做跨页的增量加载，所有数据一次进内存；
-- 复制出来的地址是本机文件路径 + hash，不能直接分享给没拿到文件的人；
-- 与 `export:static` 各自独立，不共享产物目录。
+- 复制出来的地址是本机文件路径 + hash，不能直接分享给没拿到文件的人。
 
 ## 自检
 

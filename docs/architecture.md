@@ -4,9 +4,8 @@
 
 ```
 law-study-platform/
-├── package.json              # 脚本入口：build / verify / stats / start / test / export:static
-├── .github/workflows/        #   pages.yml：构建 + 测试 + 静态导出 + 发布 GitHub Pages
-├── docs/                     # 详细文档（数据模型 / 流水线 / 关联 / 检索 / API / 部署…）
+├── package.json              # 脚本入口：build / verify / stats / start / test / export:portable
+├── docs/                     # 详细文档（数据模型 / 流水线 / 关联 / 检索 / API / 单文件…）
 ├── data/
 │   ├── raw/                  # 只读语料（上游 CC0 语料，未经改写）
 │   │   ├── laws/             #   521 部法律/司法解释/行政法规 JSON + index.json + manifest
@@ -21,7 +20,6 @@ law-study-platform/
 │   ├── build-db.js           #   主构建：raw → db/
 │   ├── verify-db.js          #   数据校验（含注解引文逐字比对）
 │   ├── stats.js              #   统计报表 → db/reports/stats.json
-│   ├── export-static.js      #   ★ 静态导出：服务端渲染结果 → dist/（部署见 docs/deploy.md）
 │   ├── export-portable.js      #   ★ 单文件导出：整站 + 数据 → dist-portable/index.html（见 docs/portable-file.md）
 │   └── lib/
 │       ├── clean.js          #   正文清洗（去页眉页脚/空格/繁体标点归一）
@@ -58,15 +56,15 @@ law-study-platform/
 │   ├── marks.js              #   条文标注：正文高亮、可拖动编辑窗口与 /marks 汇总（localStorage）
 │   ├── graph.js              #   条文关系图谱：全屏对话框里的静态 SVG，可拖动/缩放/复位
 │   ├── portable-app.js         #   单文件站点入口：hash 路由 + 内嵌数据装载
-│   ├── static.js             #   静态站点检索增强（只在 dist/ 里加载）
-│   └── static-url.js         #   静态站点链接前缀改写（导出脚本与浏览器共用）
-└── test/                     # node:test 测试（94 项）
+└── test/                     # node:test 测试（116 项）
     ├── refs.test.js          #   引用抽取引擎
     ├── db.test.js            #   数据库结构与不变式
     ├── search.test.js        #   检索、排序、分页、高亮
     ├── server.test.js        #   端到端 HTTP 冒烟（随机端口起真服务）
-    ├── export.test.js        #   静态导出：条文地址往返、前缀改写、样本导出结构
+    ├── links.test.js         #   条文 id → 页面地址的还原与降级
     ├── portable.test.js        #   单文件导出：hash 路由、内联资源与内嵌数据
+    ├── tags.test.js          #   条目标签：命名、去重、交集与排序
+    ├── marks.test.js         #   条文标注：存储、渲染与引用链接
     └── docs.test.js          #   文档一致性：README/docs 的链接与锚点可达
 ```
 

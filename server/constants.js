@@ -1,6 +1,6 @@
 /**
  * 展示层常量：法律位阶（HIERARCHY）与关联可靠度分级（CONFIDENCE）。
- * 单独成文件是为了让渲染层（html.js）与静态站点客户端可以只依赖常量、不依赖 db.js 的文件读取。口径见 docs/data-model.md。
+ * 单独成文件是为了让渲染层（html.js）与单文件站点客户端可以只依赖常量、不依赖 db.js 的文件读取。口径见 docs/data-model.md。
  */
 
 export const HIERARCHY = ['宪法', '法律', '行政法规', '司法解释'];

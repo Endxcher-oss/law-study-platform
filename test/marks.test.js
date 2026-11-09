@@ -129,7 +129,7 @@ test('条文引用：站内链接只认 /d/<docId>/<slug>，序列化取规范�
   const portable = makeApi({ portable: true }).api;
   const portableHtml = portable.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
   assert.match(portableHtml, /href="#\/d\/civil-code\/585"/, '单文件版渲染成 hash 路由');
-  assert.match(portableHtml, /data-cite="\/d\/civil-code\/585"/, '规范路径与部署形态无关');
+  assert.match(portableHtml, /data-cite="\/d\/civil-code\/585"/, '规范路径与发布形态无关');
 });
 
 test('标注存储：增删、按条文汇总、按标注数与最近修改排序', () => {

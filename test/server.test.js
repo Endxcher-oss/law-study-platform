@@ -459,10 +459,6 @@ test('检索页不再输出分面标签行（筛选走表单下拉）', async ()
   assert.equal(r.status, 200);
   assert.ok(!r.body.includes('facet-row'), '页面不应再渲染分面行');
   assert.ok(!r.body.includes('facet-label'), '页面不应再渲染分面标签');
-
-  const js = await html('/assets/static.js');
-  assert.equal(js.status, 200);
-  assert.ok(!js.body.includes('facet-row'), '静态检索也不再渲染分面行');
 });
 
 test('暗色模式：跟随系统，且每个颜色变量都有暗色值', async () => {
