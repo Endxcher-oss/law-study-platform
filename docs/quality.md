@@ -5,8 +5,18 @@
 | `npm run build` | 全量重建（终态输出计数，构建耗时约 2.3s） |
 | `npm run verify` | 目录/条文自洽、id 唯一、关联不变式、注解引文**逐字比对**、条旨指向的条文存在、正文不含【】、案例引用范围与去重、**裁判文书完整性且不带条文关联**、覆盖度对账 |
 | `npm run stats` | 各分类分布、关联强度、被引最多条文、注解/案例/年份分布 → `db/reports/stats.json` |
-| `npm run export:portable` | 单文件导出：整站 + 数据打成一份 HTML，供 `file://` 直接打开 |
-| `npm test` | 116 项：引用抽取 11 + 数据库 22 + 检索 25 + HTTP 端到端 34（含关系图谱）+ 单文件 4 + 标签 6 + 标注 10 + 文档 3 + 条文链接 1 |
+| `npm run setup:models` | 按固定 SHA256 下载并校验 BGE 模型、词表与分词配置，写入 MIT 许可原文 |
+| `npm run build:semantic` | 全量编码 31,311 条条文 → `db/semantic/`；支持 `--limit N`、`--threads N` |
+| `npm run build:runtime` | esbuild 打包 `public/semantic/*` → `build/semantic.bundle.js` |
+| `npm run verify:semantic` | 索引完整性（count/dim/order/corpusHash/scale）、50 条评测的 BM25 / 语义 / 混合 R@10 与 MRR、延迟与稳定性 → `db/reports/semantic.json` |
+| `npm run export:portable` | 单文件导出：整站 + 数据 + 语义资源打成一份 HTML，供 `file://` 直接打开；`PORTABLE_LITE=1` 只导出关键词版 |
+| `npm test` | 127 项：引用抽取 11 + 数据库 22 + 检索 25 + HTTP 端到端 34（含关系图谱）+ 单文件 4 + 标签 6 + 标注 10 + 文档 3 + 条文链接 1 + 分词器 5 + 语义 6 |
+
+语义检索的**判据**：
+
+- 索引与 `db/` 的 `corpusHash` 完全一致；全部 scale 为正且有限；截断比例不超过 2%。
+- 50 条评测集的查询是条文改写提问，不含法名与条号；`expected` 只指向真实条文；评测集在调参前定稿。
+- 自测指标（本机）：BM25 R@10 0.660 / MRR 0.600；语义 R@10 1.000 / MRR 0.918；混合 R@10 1.000 / MRR 0.917。报告在 `db/reports/semantic.json`，阈值以 [rag-acceptance.md](rag-acceptance.md) 为准，验收由 verifier 独立复算。
 
 `verify-db.js` 的**关键规则**：
 

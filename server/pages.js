@@ -905,11 +905,9 @@ function outgoingBlock(db, outgoing) {
 </section>`;
 }
 
-export function searchPage(db, query) {
-  const meta = metaFromDb(db);
-  const q = query.q || '';
+export function searchQueryOptions(query) {
   const opts = {
-    q,
+    q: query.q || '',
     scope: splitList(query.scope),
     sort: query.sort || 'relevance',
     docId: query.doc || null,
@@ -919,7 +917,56 @@ export function searchPage(db, query) {
     gazetteOnly: query.gazette === '1',
   };
   if (opts.gazetteOnly) opts.scope = [];
-  const res = runSearch(db, opts);
+  return opts;
+}
+
+function hybridItem(record) {
+  return { ...record, score: 0, hits: [], snippet: null };
+}
+
+function pageSlice(base, opts) {
+  const start = (opts.page - 1) * opts.pageSize;
+  return base.items.slice(start, start + opts.pageSize);
+}
+
+function hybridView(opts, base, hybrid) {
+  if (!hybrid || hybrid.status !== 'ready' || !Array.isArray(hybrid.order)) {
+    return { ...base, page: opts.page, pageSize: opts.pageSize, items: pageSlice(base, opts), total: base.total };
+  }
+  const byId = new Map(base.items.map((item) => [item.id, item]));
+  const records = hybrid.records || new Map();
+  const items = [];
+  const seen = new Set();
+  for (const id of hybrid.order) {
+    if (seen.has(id)) continue;
+    const item = byId.get(id) || (records.has(id) ? hybridItem(records.get(id)) : null);
+    if (!item) continue;
+    items.push(item);
+    seen.add(id);
+  }
+  for (const item of base.items) {
+    if (!seen.has(item.id)) items.push(item);
+  }
+  const start = (opts.page - 1) * opts.pageSize;
+  const total = Number.isFinite(hybrid.total) ? hybrid.total : Math.max(base.total, items.length);
+  return { ...base, page: opts.page, pageSize: opts.pageSize, total, items: items.slice(start, start + opts.pageSize) };
+}
+
+function hybridNote(hybrid) {
+  if (!hybrid) return '';
+  if (hybrid.status === 'loading') return `<p class="semantic-note" role="status">正在准备离线语义检索（首次使用需要解压模型与索引）……</p>`;
+  if (hybrid.status === 'failed') return `<p class="semantic-note is-failed">语义检索不可用，已回退为关键词检索。</p>`;
+  if (hybrid.status === 'ready') return `<p class="semantic-note is-ready">混合检索：BM25 + 语义（RRF）</p>`;
+  return '';
+}
+
+export function searchPage(db, query, hybrid = null) {
+  const meta = metaFromDb(db);
+  const opts = searchQueryOptions(query);
+  const q = opts.q;
+  const base = hybrid ? hybrid.bm25 || runSearch(db, { ...opts, page: 1, pageSize: Math.max(50, opts.page * opts.pageSize) }) : runSearch(db, opts);
+  const view = hybrid ? hybridView(opts, base, hybrid) : base;
+  const note = hybridNote(hybrid);
   const doc = opts.docId ? db.getDoc(opts.docId) : null;
   const params = { q, scope: opts.scope, sort: opts.sort, doc: opts.docId, annotated: opts.onlyAnnotated ? 1 : '', gazette: opts.gazetteOnly ? 1 : '' };
   const dh = q && !opts.gazetteOnly ? directHit(db, q) : null;
@@ -948,19 +995,19 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '检索' }])}
   ${doc ? `<p class="muted">当前限定在《${esc(doc.title)}》内检索　<a href="${searchUrl({ ...params, doc: '' })}">取消限定</a></p>` : ''}
 </section>
 ${direct}
-${docHitList(res.docHits)}
+${docHitList(base.docHits)}
 ${
   q
-    ? `<div class="result-meta">“${esc(q)}” 命中 <strong>${res.total}</strong> ${opts.gazetteOnly ? '篇裁判文书' : '条结果'}（扫描耗时 ${res.ms} ms）${opts.gazetteOnly ? ' · 仅裁判文书' : opts.onlyAnnotated ? ' · 仅看有注解条文' : ''}</div>`
+    ? `<div class="result-meta">“${esc(q)}” 命中 <strong>${view.total}</strong> ${opts.gazetteOnly ? '篇裁判文书' : '条结果'}（扫描耗时 ${view.ms} ms）${opts.gazetteOnly ? ' · 仅裁判文书' : opts.onlyAnnotated ? ' · 仅看有注解条文' : ''}</div>`
     : ''
 }
-<section class="results">
-  ${res.items.length ? res.items.map((r) => articleCard(r, { snippet: r.snippet })).join('') : emptyState('没有命中结果。', opts.gazetteOnly ? '裁判文书里没有命中，换个更短的关键词试试。' : '试试更短的关键词，或切换分类；也可以直接输入“法律名 + 条号”。')}
+${note ? `${note}\n` : ''}<section class="results">
+  ${view.items.length ? view.items.map((r) => articleCard(r, { snippet: r.snippet })).join('') : emptyState('没有命中结果。', opts.gazetteOnly ? '裁判文书里没有命中，换个更短的关键词试试。' : '试试更短的关键词，或切换分类；也可以直接输入“法律名 + 条号”。')}
 </section>
 ${pagination({
-  page: res.page,
-  pageSize: res.pageSize,
-  total: res.total,
+  page: view.page,
+  pageSize: view.pageSize,
+  total: view.total,
   makeUrl: (p) => searchUrl({ ...params, page: p }),
 })}
 `;

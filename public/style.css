@@ -892,3 +892,22 @@ html.is-mark-locked, html.is-mark-locked body { overflow: hidden; }
 .mark-window.is-compact .mark-cite-close { width: 34px; height: 34px; font-size: 18px; }
 .mark-window.is-compact .mark-cite-label { font-size: 15px; }
 .mark-window.is-compact .mark-cite-item { padding: 9px 10px; }
+
+.semantic-note {
+  margin: 8px 0 0;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-alt);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+.semantic-note.is-ready {
+  border-color: var(--green-line);
+  background: var(--green-bg);
+  color: var(--green);
+}
+.semantic-note.is-failed {
+  border-color: var(--line);
+  color: var(--ink-muted);
+}

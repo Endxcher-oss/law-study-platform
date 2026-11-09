@@ -4,7 +4,7 @@
 
 ```
 law-study-platform/
-├── package.json              # 脚本入口：build / verify / stats / start / test / export:portable
+├── package.json              # 脚本入口：build / verify / stats / start / test / setup:models / build:semantic / build:runtime / verify:semantic / export:portable
 ├── docs/                     # 详细文档（数据模型 / 流水线 / 关联 / 检索 / API / 单文件…）
 ├── data/
 │   ├── raw/                  # 只读语料（上游 CC0 语料，未经改写）
@@ -40,7 +40,8 @@ law-study-platform/
 │   ├── taxonomy.json         #   分类树（11 类，含每类文档/条文数）
 │   ├── taxonomy.map.json     #   文档 → 分类 id
 │   ├── meta.json             #   元信息、计数、覆盖度
-│   └── reports/              #   build-report.json、stats.json
+│   ├── semantic/             #   ★ 语义索引：index.bin（LSI1）+ meta.json（构建产物）
+│   └── reports/              #   build-report.json、stats.json、semantic.json
 ├── server/                   # 服务端（原生 http，无框架）
 │   ├── index.js              #   路由 + 静态资源 + 启动
 │   ├── db.js                 #   载入 db/ 并建索引（供 API 与页面共用）
@@ -55,8 +56,14 @@ law-study-platform/
 │   ├── tags.js               #   用户标签：条文侧栏与 /tags 集合页（localStorage）
 │   ├── marks.js              #   条文标注：正文高亮、可拖动编辑窗口与 /marks 汇总（localStorage）
 │   ├── graph.js              #   条文关系图谱：全屏对话框里的静态 SVG，可拖动/缩放/复位
-│   ├── portable-app.js         #   单文件站点入口：hash 路由 + 内嵌数据装载
-└── test/                     # node:test 测试（116 项）
+│   ├── portable-app.js         #   单文件站点入口：hash 路由 + 内嵌数据装载 + 语义融合
+│   └── semantic/             #   浏览器语义运行时（esbuild 入口）
+│       ├── runtime.js        #     init(payload) / search(query) / fuse
+│       ├── ort-loader.js     #     ORT Web 会话，wasmBinary 注入、单线程
+│       ├── tokenizer.js      #     包装 scripts/lib/bert-tokenizer.js
+│       ├── index.js          #     LSI1 解析、int8 点积、topK
+│       └── fusion.js         #     RRF k=60
+└── test/                     # node:test 测试（127 项）
     ├── refs.test.js          #   引用抽取引擎
     ├── db.test.js            #   数据库结构与不变式
     ├── search.test.js        #   检索、排序、分页、高亮
@@ -67,6 +74,21 @@ law-study-platform/
     ├── marks.test.js         #   条文标注：存储、渲染与引用链接
     └── docs.test.js          #   文档一致性：README/docs 的链接与锚点可达
 ```
+
+## 构建期依赖与运行期边界
+
+`dependencies` 仍为空，服务端运行期只用 Node 标准库。语义检索的构建期工具放在 `devDependencies`：`onnxruntime-node`（编码条文）、`onnxruntime-web`（浏览器运行时与 wasm）、`esbuild`（把 `public/semantic/*` 打成 IIFE）。模型与 wasm 不提交仓库，由 `npm run setup:models` 下载到 `data/models/`；导出时以 gzip+base64 内嵌，运行期不读文件、不联网。
+
+`public/semantic/*` 是唯一允许引入打包器的前端代码；其余 `public/*.js` 仍按模块原文拼接内联。浏览器侧与服务端共享 `scripts/lib/bert-tokenizer.js`，保证查询与索引同一分词口径。
+
+## 语义索引
+
+- 覆盖 `db/codes`、`db/interpretations`、`db/regulations` 的全部条文（31,311 条），不含指导性案例与裁判文书。
+- 索引按条文 id 字典序排列（`order = "article-id-asc"`），运行期对 `db.corpus` 的条文做同样排序后按下标取回 id，索引里不重复存 id。
+- `index.bin`（小端）：`magic "LSI1"`、`version=1`、`count`、`dim=512`，随后 `count` 个 float32 比例因子与 `count × 512` 个 int8 向量；相似度用 `(Σ q_i × int8_i) / scale`。
+- 构造文本为 `《法名》第X条 条文正文`；`corpusHash` 是对按 id 排序的 `id + "\t" + 构造文本` 行用 `\n` 连接后求 SHA256（不含末尾换行），用来发现索引与 `db/` 不一致。
+- `meta.tokenizerSha256` 是实际使用的 `vocab.txt` 的 SHA256；查询加 BGE 检索指令前缀（记录在 `meta.queryInstruction`），文档不加；CLS 池化后 L2 归一化。
+- 截断：超过 512 token 的条文截到 510 个正文 token 并计入 `meta.truncated`；截断比例超过 2% 需要回到切块方案。
 
 ## 数据层（`server/db.js`）要点
 

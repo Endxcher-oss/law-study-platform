@@ -22,7 +22,7 @@ function exportSample() {
     const out = path.join(dir, 'index.html');
     execFileSync(process.execPath, ['scripts/export-portable.js'], {
       cwd: ROOT,
-      env: { ...process.env, PORTABLE_OUT: out, PORTABLE_DOCS: 'civil-code', PORTABLE_SKIP_CASES: '1' },
+      env: { ...process.env, PORTABLE_OUT: out, PORTABLE_DOCS: 'civil-code', PORTABLE_SKIP_CASES: '1', PORTABLE_LITE: '1' },
       stdio: 'pipe',
     });
     return fs.readFileSync(out, 'utf8');
@@ -64,6 +64,7 @@ test('单文件导出内联全部资源并带上可解压的数据', () => {
   const head = html.slice(0, html.indexOf('<body'));
   assert.match(html, /<style>/);
   assert.match(html, /id="db-data" type="application\/gzip-base64"/);
+  assert.doesNotMatch(html, /id="semantic-model"/, '轻量导出不应包含语义资源');
   assert.doesNotMatch(head, /<link[^>]+stylesheet/);
   assert.doesNotMatch(head, /<script src=/);
   assert.match(html, /__req\("public\/portable-app"\)\.boot\(\)/);

@@ -3,6 +3,7 @@
  * 用法与限制见 docs/portable-file.md。
  */
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -11,6 +12,26 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DB = path.join(ROOT, 'db');
 const OUT = path.resolve(process.env.PORTABLE_OUT || path.join(ROOT, 'dist-portable', 'index.html'));
+
+const SEMANTIC_FILES = {
+  model: 'data/models/bge-small-zh-v1.5/onnx/model_int8.onnx',
+  vocab: 'data/models/bge-small-zh-v1.5/vocab.txt',
+  index: 'db/semantic/index.bin',
+  meta: 'db/semantic/meta.json',
+  bundle: 'build/semantic.bundle.js',
+  wasm: 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm',
+  license: 'data/models/bge-small-zh-v1.5/LICENSE',
+};
+
+const SEMANTIC_FIX = {
+  model: 'npm run setup:models',
+  vocab: 'npm run setup:models',
+  license: 'npm run setup:models',
+  index: 'npm run build:semantic',
+  meta: 'npm run build:semantic',
+  bundle: 'npm run build:runtime',
+  wasm: 'npm install',
+};
 
 const NODE_STUBS = {
   'node:fs': `var fail = function () { throw new Error('单文件版本不读取本地文件'); };
@@ -149,6 +170,66 @@ function readJson(rel) {
   return JSON.parse(fs.readFileSync(path.join(DB, rel), 'utf8'));
 }
 
+function gzipBase64(buffer) {
+  return zlib.gzipSync(buffer, { level: 9 }).toString('base64');
+}
+
+function corpusHashOfDocs(docs) {
+  const rows = [];
+  for (const doc of docs) {
+    for (const article of doc.articles) {
+      rows.push({ id: article.id, text: `《${doc.title}》${article.displayNumber} ${article.text}` });
+    }
+  }
+  rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return crypto.createHash('sha256').update(rows.map((row) => `${row.id}\t${row.text}`).join('\n')).digest('hex');
+}
+
+function buildSemanticAssets(sources) {
+  if (process.env.PORTABLE_LITE === '1') return { scripts: '', license: '', sizes: {} };
+  if ((process.env.PORTABLE_DOCS || '').trim()) {
+    throw new Error('样本导出（PORTABLE_DOCS）与全量语义索引不兼容；请设置 PORTABLE_LITE=1 只导出轻量单文件。');
+  }
+  const missing = Object.entries(SEMANTIC_FILES)
+    .filter(([, rel]) => !fs.existsSync(path.join(ROOT, rel)))
+    .map(([key, rel]) => `  - ${rel}（修复：${SEMANTIC_FIX[key]}）`);
+  if (missing.length) {
+    throw new Error(`缺少语义产物，无法内嵌：\n${missing.join('\n')}\n先运行上述命令，或设置 PORTABLE_LITE=1 只导出轻量单文件。`);
+  }
+  const meta = JSON.parse(fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.meta), 'utf8'));
+  const expectedHash = corpusHashOfDocs(sources.docs);
+  if (meta.count !== sources.docs.reduce((sum, doc) => sum + doc.articles.length, 0) || meta.corpusHash !== expectedHash) {
+    throw new Error('语义索引与当前 db/ 不一致，先重新运行 npm run build:semantic。');
+  }
+  const model = gzipBase64(fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.model)));
+  const wasm = gzipBase64(fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.wasm)));
+  const index = gzipBase64(fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.index)));
+  const vocab = gzipBase64(fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.vocab)));
+  const licenseText = fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.license), 'utf8');
+  const license = `<!--
+BGE-small-zh-v1.5（Xenova/bge-small-zh-v1.5，基础模型 BAAI/bge-small-zh-v1.5）以 MIT 许可分发。
+ONNX Runtime Web 以 MIT 许可分发，Copyright (c) Microsoft Corporation。
+以下为模型许可原文：
+
+${licenseText.trim()}
+-->`;
+  const scripts = `<script id="semantic-meta" type="application/json">${JSON.stringify(meta)}</script>
+<script id="semantic-vocab" type="application/gzip-base64">${vocab}</script>
+<script id="semantic-model" type="application/gzip-base64">${model}</script>
+<script id="semantic-wasm" type="application/gzip-base64">${wasm}</script>
+<script id="semantic-index" type="application/gzip-base64">${index}</script>`;
+  return {
+    scripts,
+    license,
+    sizes: {
+      model: model.length,
+      wasm: wasm.length,
+      index: index.length,
+      vocab: vocab.length,
+    },
+  };
+}
+
 function listDocs() {
   const docs = [];
   for (const dir of ['codes', 'interpretations', 'regulations']) {
@@ -193,6 +274,10 @@ function main() {
   const marks = fs.readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
   const graph = fs.readFileSync(path.join(ROOT, 'public', 'graph.js'), 'utf8');
   const bundle = buildBundle('public/portable-app');
+  const semantic = buildSemanticAssets(sources);
+  const semanticBundle = semantic.scripts
+    ? fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.bundle), 'utf8')
+    : '';
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -200,6 +285,7 @@ function main() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>法律学习平台</title>
+${semantic.license}
 <style>
 ${css}
 /* 装载提示：纯文字，不带动效 */
@@ -218,10 +304,12 @@ ${marks.replace(/<\/script/gi, '<\\/script')}
 <script>
 ${graph.replace(/<\/script/gi, '<\\/script')}
 </script>
+${semantic.scripts}
 </head>
 <body>
 <div class="portable-boot" role="status" aria-live="polite">正在准备离线站点……</div>
 <script id="db-data" type="application/gzip-base64">${data}</script>
+${semanticBundle ? `<script>\n${semanticBundle.replace(/<\/script/gi, '<\\/script')}\n</script>` : ''}
 <script>
 ${bundle.replace(/<\/script/gi, '<\\/script')}
 </script>
@@ -229,10 +317,17 @@ ${bundle.replace(/<\/script/gi, '<\\/script')}
 </html>
 `;
 
+  const size = Buffer.byteLength(html);
+  const limit = 65 * 1024 * 1024;
+  if (size > limit) {
+    fs.mkdirSync(path.dirname(OUT), { recursive: true });
+    fs.writeFileSync(OUT, html);
+    throw new Error(`单文件 ${(size / 1048576).toFixed(1)} MB 超过 65 MB 上限；可用 PORTABLE_LITE=1 导出轻量版。`);
+  }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, html);
-  const size = fs.statSync(OUT).size;
-  console.log(`单文件：${path.relative(ROOT, OUT)}（${(size / 1048576).toFixed(1)} MB，文档 ${sources.docs.length} 篇）`);
+  const semanticLabel = semantic.scripts ? `；语义资源 base64 ${((Object.values(semantic.sizes).reduce((a, b) => a + b, 0)) / 1048576).toFixed(1)} MB` : '；轻量版（无语义）';
+  console.log(`单文件：${path.relative(ROOT, OUT)}（${(size / 1048576).toFixed(1)} MB，文档 ${sources.docs.length} 篇${semanticLabel}）`);
 }
 
 main();

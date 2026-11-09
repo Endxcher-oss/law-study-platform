@@ -18,8 +18,16 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test test/*.test.js",
-    "export:portable": "node scripts/export-portable.js"
+    "export:portable": "node scripts/export-portable.js",
+    "setup:models": "node scripts/setup-models.mjs",
+    "build:semantic": "node scripts/build-semantic.mjs",
+    "build:runtime": "node scripts/build-runtime.mjs",
+    "verify:semantic": "node scripts/verify-semantic.mjs"
   },
-  "dependencies": {},
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "onnxruntime-node": "^1.31.1",
+    "onnxruntime-web": "^1.31.1"
+  }
 }

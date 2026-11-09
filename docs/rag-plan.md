@@ -1,6 +1,6 @@
 # 离线语义检索（RAG 检索层）方案
 
-> 状态：待批准（2026-11-09）。批准后由 builder 子代理按第 12 节实现，verifier 子代理按 [rag-acceptance.md](rag-acceptance.md) 验收；验收不通过退回 builder。
+> 状态：已批准并实现（2026-11-09）。builder 按第 12 节交付；verifier 按 [rag-acceptance.md](rag-acceptance.md) 独立验收，验收不通过退回 builder。
 
 ## 1. 目标
 

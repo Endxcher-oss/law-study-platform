@@ -10,7 +10,9 @@
 
 ## 分层与依赖
 
-- **零依赖**：只用 Node ≥ 20 标准库（ESM，`dependencies: {}`）。不引入框架、模板引擎、打包器、分词库。单文件站点按模块原文拼接内联，浏览器侧代码同样不依赖 Node（见 [portable-file.md](portable-file.md)）。
+- **服务端运行期零依赖**：只用 Node ≥ 20 标准库（ESM，`dependencies: {}`），不引入框架、模板引擎、分词库或数据库驱动。单文件站点的页面与检索模块按模块原文拼接内联，浏览器侧代码不依赖 Node（见 [portable-file.md](portable-file.md)）。
+- **构建期允许 devDependencies 与打包器**：语义检索的构建使用 `onnxruntime-node`、`onnxruntime-web`、`esbuild`。`public/semantic/*` 是唯一经过打包的前端代码，产物 `build/semantic.bundle.js` 必须自带全部运行时资源（模型、wasm、索引由导出脚本另行内嵌），导出产物不得在运行期联网或读本地文件。
+- **模型不提交仓库**：`npm run setup:models` 按固定 SHA256 下载到 `data/models/`；该目录与 `build/` 都进 `.gitignore`。
 - 数据只朝一个方向流：
 
   ```
@@ -59,7 +61,7 @@
 ```bash
 npm run build      # 重建 db/（含告警统计）
 npm run verify     # 结构、引文逐字、条旨与 mentions 等不变式
-npm test           # 116 项：引用抽取 / 数据库 / 检索 / HTTP 端到端 / 单文件 / 文档
+npm test           # 127 项：引用抽取 / 数据库 / 检索 / HTTP 端到端 / 单文件 / 分词器 / 语义 / 文档
 ```
 
 数据库或渲染层改动，建议再跑一次全库渲染扫描（每部文档的目录树与条文窗不变式）。

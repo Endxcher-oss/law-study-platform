@@ -385,7 +385,7 @@ export function search(db, opts = {}) {
           level,
         }));
 
-  return { query: raw, terms: terms.map((t) => t.term), total, page, pageSize, scanned, ms, items: pageItems, facets, docHits, sort, scope: scopes, docId, onlyAnnotated, gazetteOnly };
+  return { query: raw, terms: terms.map((t) => t.term), total, page, pageSize, scanned, ms, items: pageItems, facets, docHits, sort, scope: scopes, docId, onlyAnnotated, gazetteOnly, ...(opts.returnIds ? { allIds: sorted.map((r) => r.rec.id) } : {}) };
 }
 
 function buildSnippet(rec, terms, matched) {

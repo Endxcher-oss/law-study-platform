@@ -4,11 +4,18 @@
  */
 
 import { Database } from '../server/db.js';
-import { suggest } from '../server/search.js';
+import { search as runSearch, suggest } from '../server/search.js';
 import * as pages from '../server/pages.js';
 
 let currentHash = '';
 const positions = new Map();
+const hybridCache = new Map();
+const bm25Cache = new Map();
+const semantic = { status: 'idle', error: null };
+let semanticInit = null;
+let enhanceSeq = 0;
+let articleById = new Map();
+let semanticIds = [];
 
 export function parseHash(hash) {
   const raw = String(hash || '').replace(/^#/, '');
@@ -69,9 +76,120 @@ function pageOf(db, pathname, query) {
   return pages.notFoundPage(db, `找不到路径：${pathname}`);
 }
 
-export function renderPage(db, hash) {
+function semanticEligible(query) {
+  if (!String(query.q || '').trim()) return false;
+  if (query.gazette === '1') return false;
+  if ((query.sort || 'relevance') !== 'relevance') return false;
+  const scope = Array.isArray(query.scope) ? query.scope : [];
+  return !scope.some((value) => value === 'case' || value === 'gazette');
+}
+
+async function decodeSemanticNode(id, asText = false) {
+  const node = document.getElementById(id);
+  if (!node) return null;
+  const binary = atob(node.textContent.trim());
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  node.remove();
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return asText ? new Response(stream).text() : new Response(stream).arrayBuffer();
+}
+
+async function ensureSemantic() {
+  if (semantic.status === 'ready') return true;
+  if (semantic.status === 'failed' || semantic.status === 'unavailable') return false;
+  if (semanticInit) return semanticInit;
+  semanticInit = (async () => {
+    const required = ['semantic-model', 'semantic-wasm', 'semantic-index', 'semantic-vocab', 'semantic-meta'];
+    if (!required.every((id) => document.getElementById(id))) {
+      semantic.status = 'unavailable';
+      return false;
+    }
+    try {
+      if (!window.LawSemantic) throw new Error('语义运行时未加载');
+      const [model, wasm, index] = await Promise.all([
+        decodeSemanticNode('semantic-model'),
+        decodeSemanticNode('semantic-wasm'),
+        decodeSemanticNode('semantic-index'),
+      ]);
+      const vocab = await decodeSemanticNode('semantic-vocab', true);
+      const metaNode = document.getElementById('semantic-meta');
+      const meta = JSON.parse(metaNode.textContent);
+      metaNode.remove();
+      await window.LawSemantic.init({ model, wasm, index, vocab, ids: semanticIds, meta });
+      semantic.status = 'ready';
+      semantic.readyAt = performance.now();
+      return true;
+    } catch (error) {
+      semantic.status = 'failed';
+      semantic.error = error;
+      console.warn('语义检索初始化失败，已回退到关键词检索：', error && error.message ? error.message : error);
+      return false;
+    }
+  })();
+  return semanticInit;
+}
+
+function ensureBm25(db, hash, query) {
+  const cached = bm25Cache.get(hash);
+  if (cached) return cached;
+  const started = performance.now();
+  const opts = pages.searchQueryOptions(query);
+  const res = runSearch(db, { ...opts, page: 1, pageSize: Math.max(50, opts.page * opts.pageSize), returnIds: true });
+  semantic.lastBm25Ms = performance.now() - started;
+  if (bm25Cache.size >= 24) bm25Cache.delete(bm25Cache.keys().next().value);
+  bm25Cache.set(hash, res);
+  return res;
+}
+
+async function computeHybrid(bm25, query) {
+  const started = performance.now();
+  const bm25Ids = bm25.items.map((item) => item.id).slice(0, 50);
+  const result = await window.LawSemantic.search(String(query.q || ''), { topK: 50 });
+  const fused = window.LawSemantic.fuse(bm25Ids, result.ids, { k: 60 });
+  const bm25All = new Set(bm25.allIds || bm25.items.map((item) => item.id));
+  const semanticOnly = result.ids.reduce((count, id) => count + (bm25All.has(id) ? 0 : 1), 0);
+  const elapsedMs = performance.now() - started;
+  semantic.lastSemanticMs = elapsedMs;
+  semantic.lastHybridMs = elapsedMs;
+  return { status: 'ready', order: fused.order, records: articleById, total: bm25.total + semanticOnly, bm25, ms: result.ms, elapsedMs };
+}
+
+function hybridFor(hash, query, bm25) {
+  if (!semanticEligible(query)) return null;
+  if (semantic.status === 'unavailable') return { status: 'none', bm25 };
+  if (semantic.status === 'failed') return { status: 'failed', bm25 };
+  return hybridCache.get(hash) || { status: 'loading', bm25 };
+}
+
+function scheduleEnhance(db, hash, query) {
+  if (!semanticEligible(query) || hybridCache.has(hash)) return;
+  if (semantic.status === 'failed' || semantic.status === 'unavailable') return;
+  const seq = (enhanceSeq += 1);
+  Promise.resolve()
+    .then(async () => {
+      const ready = await ensureSemantic();
+      if (seq !== enhanceSeq || currentHash !== hash) return;
+      if (!ready) {
+        draw(db, hash);
+        return;
+      }
+      const hybrid = await computeHybrid(ensureBm25(db, hash, query), query);
+      if (seq !== enhanceSeq || currentHash !== hash) return;
+      hybridCache.set(hash, hybrid);
+      draw(db, hash);
+    })
+    .catch((error) => {
+      semantic.status = 'failed';
+      semantic.error = error;
+      console.warn('语义检索不可用，已回退到关键词检索：', error && error.message ? error.message : error);
+      if (seq === enhanceSeq && currentHash === hash) draw(db, hash);
+    });
+}
+
+export function renderPage(db, hash, options = {}) {
   const { pathname, search } = parseHash(hash);
-  const out = pageOf(db, pathname, queryOf(search));
+  const out = pathname === '/search' ? pages.searchPage(db, queryOf(search), options.hybrid || null) : pageOf(db, pathname, queryOf(search));
   return typeof out === 'string' ? { html: out } : out;
 }
 
@@ -90,12 +208,23 @@ export function stripScripts(html) {
 }
 
 function draw(db, hash, { reset = false } = {}) {
-  const { html } = renderPage(db, hash);
+  const drawStarted = performance.now();
+  const { pathname, search } = parseHash(hash);
+  const query = queryOf(search);
+  let hybrid = null;
+  if (pathname === '/search' && semanticEligible(query)) {
+    hybrid = hybridFor(hash, query, ensureBm25(db, hash, query));
+  }
+  const { html } = renderPage(db, hash, { hybrid });
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   const body = stripScripts(parsed.body.innerHTML).replace(/\bhref="\/(?!\/)/g, 'href="#/');
   document.title = parsed.title;
   document.body.innerHTML = body;
   window.dispatchEvent(new Event('dsh:rendered'));
+  const renderMs = performance.now() - drawStarted;
+  semantic.lastRenderMs = renderMs;
+  if (hybrid && hybrid.status === 'loading') semantic.lastBm25RenderMs = renderMs;
+  if (hybrid && hybrid.status === 'ready') semantic.lastHybridRenderMs = renderMs;
   currentHash = hash;
   const { fragment } = parseHash(hash);
   if (fragment && !reset) {
@@ -112,6 +241,7 @@ function draw(db, hash, { reset = false } = {}) {
   }
   if (reset) positions.delete(hash);
   window.scrollTo(0, reset ? 0 : positions.get(hash) || 0);
+  if (pathname === '/search') scheduleEnhance(db, hash, query);
 }
 
 export async function boot() {
@@ -125,6 +255,20 @@ export async function boot() {
     return;
   }
   window.__DSH_CITE = (q) => suggest(db, String(q || ''));
+  window.__DSH_SEMANTIC_STATUS = () => ({
+    status: semantic.status,
+    error: semantic.error ? String(semantic.error.message || semantic.error) : null,
+    cached: hybridCache.size,
+    readyAt: semantic.readyAt || null,
+    lastHybridMs: semantic.lastHybridMs || null,
+    lastBm25Ms: semantic.lastBm25Ms || null,
+    lastBm25RenderMs: semantic.lastBm25RenderMs || null,
+    lastSemanticMs: semantic.lastSemanticMs || null,
+    lastHybridRenderMs: semantic.lastHybridRenderMs || null,
+    lastRenderMs: semantic.lastRenderMs || null,
+  });
+  articleById = new Map(db.corpus.filter((record) => record.kind === 'article').map((record) => [record.id, record]));
+  semanticIds = [...articleById.keys()].sort();
 
   currentHash = routeHash(document.location.hash);
   if (window.history && 'scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
