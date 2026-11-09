@@ -57,9 +57,10 @@ index.html#/notes?division=civil-commercial&level=key
 ## 语义检索的加载与降级
 
 - 只有检索页、查询非空、排序为相关度且范围不是指导性案例/裁判文书时才启用；先渲染关键词结果，再异步补上语义融合，顶部显示「混合检索：BM25 + 语义（RRF）」。
-- 首次触发时依次解压索引、词表、wasm、模型并创建 ORT 会话；解压后立即移除承载 base64 的 `<script>` 节点，释放 DOM 文本。本机桌面 Chromium 实测首次查询约 1 秒就绪（含解压与 ORT 初始化）。
+- 首次触发时依次解压索引、词表、wasm、模型并创建 ORT 会话；解压后立即移除承载 base64 的 `<script>` 节点，释放 DOM 文本。桌面 Chromium 与 Firefox 实测首次查询约 1–1.5 秒就绪（含解压与 ORT 初始化）。
 - C4 口径：同一会话从改变检索 hash 到 `.semantic-note.is-ready` 且结果卡片已重绘，包含一次 BM25 扫描、语义编码/索引扫描、融合与最终 DOM 重绘。修后实测 q02–q11 共 10 条：p50 184 ms、p95 232 ms；其中首条 q02 含语义初始化约 0.75 s，其余 149–232 ms。分解约为 BM25 扫描 102–175 ms、首屏 BM25 重绘 1–2 ms、语义编码与扫描 40–49 ms、最终混合重绘约 2 ms。
 - ORT 只使用注入的 `wasmBinary`，`numThreads = 1`、`proxy = false`，运行期不 fetch。DevTools 里 `performance.getEntriesByType('resource')` 除文档本身外为空。
+- Firefox 把 `file://` 页面的 `location.origin` 报成字符串 `null`，ORT 在模块初始化时拿它当 URL base 会抛错；构建时用 esbuild `define` 把 `location.origin` 固定为 `file:///index.html`（`scripts/build-runtime.mjs`），产物里再出现该标识符就中止构建。
 - 初始化或查询失败只打一条 `console.warn` 并永久回退到关键词检索，页面顶部提示「语义检索不可用，已回退为关键词检索。」；删除/破坏索引节点即可复现。
 
 ## 已知边界

@@ -11,6 +11,7 @@ import esbuild from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'build', 'semantic.bundle.js');
+const FILE_URL = 'file:///index.html';
 
 const BANNER = `/* 法律学习平台语义检索运行时。
  * 含 ONNX Runtime Web（MIT，Copyright (c) Microsoft Corporation）与
@@ -31,10 +32,14 @@ async function main() {
     minify: true,
     legalComments: 'none',
     banner: { js: BANNER },
-    define: { 'import.meta.url': JSON.stringify('file:///index.html') },
+    define: { 'import.meta.url': JSON.stringify(FILE_URL), 'location.origin': JSON.stringify(FILE_URL) },
     logLevel: 'warning',
   });
   if (result.errors.length) throw new Error(result.errors.map((error) => error.text).join('\n'));
+  const text = fs.readFileSync(OUT, 'utf8');
+  if (text.includes('location.origin')) {
+    throw new Error('语义运行时仍引用 location.origin：Firefox 的 file:// 页面会把它解析成 null，构建中止。');
+  }
   const size = fs.statSync(OUT).size;
   console.log(`语义运行时：${path.relative(ROOT, OUT)}（${(size / 1024).toFixed(1)} KB）`);
 }
