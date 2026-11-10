@@ -40,7 +40,13 @@ function sendJson(res, out) {
 }
 
 function serveStatic(res, urlPath) {
-  const rel = decodeURIComponent(urlPath.replace(/^\/assets\//, ''));
+  let rel;
+  try {
+    rel = decodeURIComponent(urlPath.replace(/^\/assets\//, ''));
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('asset not found');
+    return;
+  }
   const file = path.join(PUBLIC, rel);
   if (!file.startsWith(PUBLIC + path.sep)) {
     res.writeHead(403).end('forbidden');
@@ -67,7 +73,17 @@ export function createServer() {
       res.writeHead(400).end('bad request');
       return;
     }
-    const pathname = decodeURIComponent(url.pathname);
+    const pathname = (() => {
+      try {
+        return decodeURIComponent(url.pathname);
+      } catch {
+        return null;
+      }
+    })();
+    if (pathname === null) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('not found');
+      return;
+    }
     const query = Object.fromEntries(url.searchParams.entries());
     for (const key of ['scope', 'type']) {
       const values = url.searchParams.getAll(key);

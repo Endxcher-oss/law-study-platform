@@ -6,6 +6,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -706,4 +707,28 @@ test('关系图谱：条文页给出以本条为圆心的图数据', async () =>
   assert.ok(fullNode, '图谱也应包含全文引用节点');
   assert.match(fullNode.href, /^\/d\/sfjs-[^/]+$/, '全文节点链到文书页');
   assert.equal(graphFull.edges.length, graphFull.nodes.length - 1);
+});
+
+function rawRequest(pathname) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: PORT, path: pathname, method: 'GET' }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('畸形路径返回 404，服务端继续服务', async () => {
+  for (const target of ['/%', '/assets/%']) {
+    const res = await rawRequest(target);
+    assert.equal(res.status, 404, `${target} 应返回 404`);
+    const health = await json('/health');
+    assert.equal(health.status, 200, `${target} 之后服务应仍可用`);
+  }
 });
