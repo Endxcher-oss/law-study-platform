@@ -1,11 +1,11 @@
 /**
- * 单文件离线站点的浏览器端：把 hash 路由映射到 pages.js 的页面函数。
- * 导出脚本会把本文件连同 server/ 一起拼接进 HTML，数据由脚本内嵌。
+ * 单文件离线站点的浏览器端：hash 路由复用服务端的页面路由表，数据由脚本内嵌。
  */
 
 import { Database } from '../server/db.js';
 import { search as runSearch, suggest } from '../server/search.js';
-import * as pages from '../server/pages.js';
+import { searchQueryOptions } from '../server/pages.js';
+import { resolveRoute, renderRoute } from '../server/routes.js';
 
 let currentHash = '';
 const positions = new Map();
@@ -48,32 +48,6 @@ export function queryOf(search) {
     if (values.length) query[key] = values.flatMap((value) => value.split(','));
   }
   return query;
-}
-
-function pageOf(db, pathname, query) {
-  if (pathname === '/' || pathname === '') return pages.homePage(db);
-  if (pathname === '/classifications') return pages.classificationsPage(db);
-  let m = pathname.match(/^\/classification\/([^/]+)$/);
-  if (m) return pages.classificationPage(db, m[1]);
-  m = pathname.match(/^\/d\/([^/]+)\/(\d+(?:-\d+)?)$/);
-  if (m) return pages.articlePage(db, m[1], m[2]);
-  m = pathname.match(/^\/d\/([^/]+)$/);
-  if (m) {
-    if (query.a) return pages.articlePage(db, m[1], String(query.a));
-    return pages.docPage(db, m[1], query);
-  }
-  if (pathname === '/search') return pages.searchPage(db, query);
-  if (pathname === '/notes') return pages.notesPage(db, query);
-  if (pathname === '/cases') return pages.casesPage(db, query);
-  m = pathname.match(/^\/case\/([^/]+)$/);
-  if (m) return pages.casePage(db, m[1]);
-  if (pathname === '/gazettes') return pages.gazettesPage(db, query);
-  m = pathname.match(/^\/gazette\/([^/]+)$/);
-  if (m) return pages.gazettePage(db, m[1]);
-  if (pathname === '/tags') return pages.tagsPage(db);
-  if (pathname === '/marks') return pages.marksPage(db);
-  if (pathname === '/about') return pages.aboutPage(db);
-  return pages.notFoundPage(db, `找不到路径：${pathname}`);
 }
 
 function semanticEligible(query) {
@@ -134,7 +108,7 @@ function ensureBm25(db, hash, query) {
   const cached = bm25Cache.get(hash);
   if (cached) return cached;
   const started = performance.now();
-  const opts = pages.searchQueryOptions(query);
+  const opts = searchQueryOptions(query);
   const res = runSearch(db, { ...opts, page: 1, pageSize: Math.max(50, opts.page * opts.pageSize), returnIds: true });
   semantic.lastBm25Ms = performance.now() - started;
   if (bm25Cache.size >= 24) bm25Cache.delete(bm25Cache.keys().next().value);
@@ -189,7 +163,8 @@ function scheduleEnhance(db, hash, query) {
 
 export function renderPage(db, hash, options = {}) {
   const { pathname, search } = parseHash(hash);
-  const out = pathname === '/search' ? pages.searchPage(db, queryOf(search), options.hybrid || null) : pageOf(db, pathname, queryOf(search));
+  const query = queryOf(search);
+  const out = renderRoute(db, resolveRoute(pathname, query), query, options);
   return typeof out === 'string' ? { html: out } : out;
 }
 

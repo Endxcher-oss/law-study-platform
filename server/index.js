@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { getDb } from './db.js';
 import * as pages from './pages.js';
+import { resolveRoute, renderRoute } from './routes.js';
 import { handleApi } from './api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -99,38 +100,9 @@ export function createServer() {
     try {
       if (pathname.startsWith('/assets/')) return serveStatic(res, url.pathname);
       if (pathname.startsWith('/api')) return sendJson(res, handleApi(db, pathname, query));
-
-      let out;
-      if (pathname === '/' || pathname === '') out = pages.homePage(db);
-      else if (pathname === '/classifications') out = pages.classificationsPage(db);
-
-      let m = pathname.match(/^\/classification\/([^/]+)$/);
-      if (m) out = pages.classificationPage(db, m[1]);
-
-      m = pathname.match(/^\/d\/([^/]+)\/(\d+(?:-\d+)?)$/);
-      if (m) out = pages.articlePage(db, m[1], m[2]);
-      if (!out) {
-        m = pathname.match(/^\/d\/([^/]+)$/);
-        if (m) {
-          out = query.a ? pages.articlePage(db, m[1], String(query.a)) : pages.docPage(db, m[1], query);
-        }
-      }
-
-      if (pathname === '/search') out = pages.searchPage(db, query);
-      if (pathname === '/notes') out = pages.notesPage(db, query);
-      if (pathname === '/cases') out = pages.casesPage(db, query);
-      m = pathname.match(/^\/case\/([^/]+)$/);
-      if (m) out = pages.casePage(db, m[1]);
-      if (pathname === '/gazettes') out = pages.gazettesPage(db, query);
-      m = pathname.match(/^\/gazette\/([^/]+)$/);
-      if (m) out = pages.gazettePage(db, m[1]);
-      if (pathname === '/tags') out = pages.tagsPage(db);
-      else if (pathname === '/marks') out = pages.marksPage(db);
-      if (pathname === '/about') out = pages.aboutPage(db);
       if (pathname === '/health') return sendJson(res, { status: 200, json: { ok: true, docs: db.docs.size, articles: db.articles.size } });
-      if (!out) out = pages.notFoundPage(db, `找不到路径：${pathname}`);
 
-      sendHtml(res, out);
+      sendHtml(res, renderRoute(db, resolveRoute(pathname, query), query));
     } catch (err) {
       console.error('[error]', req.method, req.url, err);
       sendHtml(res, pages.notFoundPage(db, `服务器内部错误：${err.message}`));

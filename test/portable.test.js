@@ -46,6 +46,8 @@ test('hash 路由覆盖首页、条文、检索与 404', () => {
 
   assert.match(renderPage(db, '#/').html, /法律学习平台/);
   assert.match(renderPage(db, '#/d/civil-code/585').html, /第五百八十五条/);
+  assert.match(renderPage(db, '#/d/civil-code').html, /民法典/);
+  assert.match(renderPage(db, '#/d/civil-code?a=585').html, /第五百八十五条/);
   assert.match(renderPage(db, '#/search?q=' + encodeURIComponent('违约金')).html, /违约金/);
   assert.equal(renderPage(db, '#/missing').status, 404);
 });

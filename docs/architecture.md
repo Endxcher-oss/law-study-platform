@@ -43,7 +43,8 @@ law-study-platform/
 │   ├── semantic/             #   ★ 语义索引：index.bin（LSI1）+ meta.json（构建产物）
 │   └── reports/              #   build-report.json、stats.json、semantic.json
 ├── server/                   # 服务端（原生 http，无框架）
-│   ├── index.js              #   路由 + 静态资源 + 启动
+│   ├── index.js              #   HTTP adapter：静态资源、API、启动
+│   ├── routes.js             #   ★ 页面路由表：路径 + 查询 → 页面调用（HTTP 与单文件共用）
 │   ├── db.js                 #   载入 db/ 并建索引（供 API 与页面共用）
 │   ├── search.js             #   ★ 检索：查询解析、加权打分、分面、快照高亮（浏览器端复用同一份）
 │   ├── pages.js              #   ★ 服务端渲染的 14 个页面
@@ -63,15 +64,18 @@ law-study-platform/
 │       ├── tokenizer.js      #     包装 scripts/lib/bert-tokenizer.js
 │       ├── index.js          #     LSI1 解析、int8 点积、topK
 │       └── fusion.js         #     RRF k=60
-└── test/                     # node:test 测试（127 项）
+└── test/                     # node:test 测试（132 项）
     ├── refs.test.js          #   引用抽取引擎
     ├── db.test.js            #   数据库结构与不变式
     ├── search.test.js        #   检索、排序、分页、高亮
     ├── server.test.js        #   端到端 HTTP 冒烟（随机端口起真服务）
+    ├── routes.test.js        #   页面路由表：路径解析与 renderRoute 分派
     ├── links.test.js         #   条文 id → 页面地址的还原与降级
     ├── portable.test.js        #   单文件导出：hash 路由、内联资源与内嵌数据
     ├── tags.test.js          #   条目标签：命名、去重、交集与排序
     ├── marks.test.js         #   条文标注：存储、渲染与引用链接
+    ├── tokenizer.test.js     #   BERT 分词器与 golden fixture 对齐
+    ├── semantic.test.js      #   语义索引格式、RRF 与评测口径
     └── docs.test.js          #   文档一致性：README/docs 的链接与锚点可达
 ```
 
