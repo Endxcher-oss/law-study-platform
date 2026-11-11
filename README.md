@@ -50,6 +50,7 @@ PORTABLE_LITE=1 npm run export:portable   # 轻量单文件（约 11 MB，仅关
 | 如何扩展：加法条、加分类、加注解、换存储 | [docs/extending.md](docs/extending.md) |
 | 已知边界与取舍 | [docs/limits.md](docs/limits.md) |
 | 数据来源与许可 | [docs/data-source.md](docs/data-source.md) |
+| 刑法条旨的可信来源调研 | [docs/criminal-law-rubrics-sources.md](docs/criminal-law-rubrics-sources.md) |
 
 ## 仓库一览
 
