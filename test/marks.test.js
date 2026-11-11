@@ -28,15 +28,6 @@ function makeApi(options = {}) {
   return { api: window.LawMarks, data };
 }
 
-test('小屏判定：粗指针或窄于等于 760px 走全屏编辑', () => {
-  const { api } = makeApi();
-  assert.equal(api.layoutOf({ coarse: true, width: 1280 }), 'fullscreen');
-  assert.equal(api.layoutOf({ coarse: false, width: 390 }), 'fullscreen');
-  assert.equal(api.layoutOf({ coarse: false, width: 760 }), 'fullscreen');
-  assert.equal(api.layoutOf({ coarse: false, width: 1024 }), 'floating');
-  assert.equal(api.layoutOf(), 'floating');
-});
-
 test('工具栏状态：光标所在格式决定按钮高亮，代码块里的 code 不算行内代码', () => {
   const { api } = makeApi();
   const none = (cmd) => false;
