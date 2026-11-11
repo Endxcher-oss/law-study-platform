@@ -29,6 +29,9 @@
 
     if (!doc) return { open: function () {}, close: function () {}, mountPoint: null };
 
+    var raf = root.requestAnimationFrame || function (fn) { return root.setTimeout(fn, 16); };
+    var viewportQueued = false;
+
     function geometry() {
       if (currentLayout() === 'fullscreen') return null;
       try {
@@ -83,8 +86,13 @@
     }
 
     function onViewportChange() {
-      syncViewport();
-      if (win && !win.hidden) applyLayout();
+      if (viewportQueued) return;
+      viewportQueued = true;
+      raf(function () {
+        viewportQueued = false;
+        syncViewport();
+        if (win && !win.hidden) applyLayout();
+      });
     }
 
     function open(o) {
@@ -105,14 +113,6 @@
       win.hidden = true;
       win.classList.remove('is-focused');
       lockScroll(false);
-    }
-
-    function onPageHide() {
-      if (isOpen) close();
-    }
-
-    function onVisibilityChange() {
-      if (doc.visibilityState === 'hidden' && isOpen) close();
     }
 
     function onKeydown(e) {
@@ -186,10 +186,8 @@
       root.addEventListener('orientationchange', onViewportChange);
       if (root.visualViewport) {
         root.visualViewport.addEventListener('resize', onViewportChange);
-        root.visualViewport.addEventListener('scroll', onViewportChange);
+        root.visualViewport.addEventListener('scroll', onViewportChange, { passive: true });
       }
-      root.addEventListener('pagehide', onPageHide);
-      doc.addEventListener('visibilitychange', onVisibilityChange);
     }
 
     build();
