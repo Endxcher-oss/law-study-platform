@@ -27,6 +27,7 @@ PORTABLE_LITE=1 PORTABLE_DOCS=civil-code PORTABLE_SKIP_CASES=1 PORTABLE_OUT=/tmp
 ## 产物包含什么
 
 - `public/style.css` 与 `public/app.js` 原样内联；
+- 条文与标注模块按依赖顺序依次内联：`article-context.js` → `article-link.js` → `tags.js` → `marks-store.js` → `note-format.js` → `highlight-plan.js` → `citation-picker.js` → `editor-shell.js` → `mark-editor.js` → `marks.js` → `graph.js`；单文件入口 `portable-app` 的打包产物排在最后；
 - 页面渲染模块（`server/db.js`、`server/search.js`、`server/html.js`、`server/pages.js`、`scripts/lib/cn-num.js`、`server/constants.js`）拼接后内联，浏览器里跑的是与服务端同一套渲染与检索代码；
 - `db/` 的数据以 JSON → gzip → base64 的形式内嵌在 `#db-data` 脚本里，打开页面时用 `DecompressionStream` 解压，再用 `Database(sources)` 在内存里建索引（不读本地文件）；
 - 完整版另含 `semantic-model` / `semantic-wasm` / `semantic-index` / `semantic-vocab` 四个 gzip+base64 节点与一段 `semantic-meta` JSON；语义运行时（`build/semantic.bundle.js`，esbuild IIFE，globalName `LawSemantic`）作为普通脚本内联。轻量版没有这些节点。

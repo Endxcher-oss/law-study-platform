@@ -114,10 +114,10 @@
       if (node.nodeType !== 1) return '';
       var tag = node.tagName.toLowerCase();
       var inner = Array.prototype.map.call(node.childNodes, inlineMd).join('');
-      if (tag === 'strong' || tag === 'b') return '**' + inner + '**';
-      if (tag === 'em' || tag === 'i') return '*' + inner + '*';
-      if (tag === 'code') return '`' + inner + '`';
-      if (tag === 'a') return '[' + inner + '](' + (node.getAttribute('data-cite') || node.getAttribute('href') || '') + ')';
+      if (tag === 'strong' || tag === 'b') return inner ? '**' + inner + '**' : '';
+      if (tag === 'em' || tag === 'i') return inner ? '*' + inner + '*' : '';
+      if (tag === 'code') return inner ? '`' + inner + '`' : '';
+      if (tag === 'a') return inner ? '[' + inner + '](' + (node.getAttribute('data-cite') || node.getAttribute('href') || '') + ')' : '';
       if (tag === 'br') return '\n';
       return inner;
     }
@@ -135,6 +135,7 @@
         if (node.nodeType !== 1) return;
         var tag = node.tagName.toLowerCase();
         if (INLINE_TAGS[tag]) {
+          if (tag !== 'br' && !node.textContent && !(node.querySelector && node.querySelector('br'))) return;
           out.push(inlineMd(node));
           return;
         }

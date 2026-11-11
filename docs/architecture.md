@@ -55,8 +55,16 @@ law-study-platform/
 ├── public/                   # 前端增强（零依赖，禁用 JS 也能用）
 │   ├── style.css             #   印刷风格的排版与配色
 │   ├── app.js                #   搜索建议、目录跳转、复制条文、快捷键
+│   ├── article-context.js    #   文章上下文：从条文块读出条文身份，只在锚点存在时启动装配
+│   ├── article-link.js       #   条文链接：服务端站点与单文件导出的链接产出与引用识别
+│   ├── marks-store.js        #   标注存储：本地记录读写、按条文汇总、残缺清理与变更通知
+│   ├── note-format.js        #   标注格式：Markdown 与编辑器 DOM 的双向转换
+│   ├── highlight-plan.js     #   标注落点：文章级偏移 → 每段局部涂色区间与找不到位置的标注 id
+│   ├── citation-picker.js    #   引用选择器：打开/查询/候选/当前项与过期响应序号守卫
+│   ├── editor-shell.js       #   编辑器外壳：窗口、拖拽、缩放、浮动/全屏布局、焦点与滚动锁
+│   ├── mark-editor.js        #   标注编辑器：contenteditable、工具栏、自动保存与选择器接线
 │   ├── tags.js               #   用户标签：条文侧栏与 /tags 集合页（localStorage）
-│   ├── marks.js              #   条文标注：正文高亮、可拖动编辑窗口与 /marks 汇总（localStorage）
+│   ├── marks.js              #   标注页面装配：选区捕获、创建标注、正文涂色与 /marks 汇总
 │   ├── graph.js              #   条文关系图谱：全屏对话框里的静态 SVG，可拖动/缩放/复位
 │   ├── portable-app.js         #   单文件站点入口：hash 路由 + 内嵌数据装载 + 语义融合
 │   └── semantic/             #   浏览器语义运行时（esbuild 入口）
@@ -65,19 +73,24 @@ law-study-platform/
 │       ├── tokenizer.js      #     包装 scripts/lib/bert-tokenizer.js
 │       ├── index.js          #     LSI1 解析、int8 点积、topK
 │       └── fusion.js         #     RRF k=60
-└── test/                     # node:test 测试（132 项）
+└── test/                     # node:test 测试（182 项）
     ├── refs.test.js          #   引用抽取引擎
     ├── db.test.js            #   数据库结构与不变式
     ├── search.test.js        #   检索、排序、分页、高亮
     ├── server.test.js        #   端到端 HTTP 冒烟（随机端口起真服务）
     ├── routes.test.js        #   页面路由表：路径解析与 renderRoute 分派
-    ├── links.test.js         #   条文 id → 页面地址的还原与降级
-    ├── portable.test.js        #   单文件导出：hash 路由、内联资源与内嵌数据
-    ├── tags.test.js          #   条目标签：命名、去重、交集与排序
-    ├── marks.test.js         #   条文标注：存储、渲染与引用链接
-    ├── tokenizer.test.js     #   BERT 分词器与 golden fixture 对齐
-    ├── semantic.test.js      #   语义索引格式、RRF 与评测口径
-    └── docs.test.js          #   文档一致性：README/docs 的链接与锚点可达
+    ├── links.test.js         #   服务端条文 id → 页面地址的还原与降级
+    ├── portable.test.js      #   单文件导出：hash 路由、内联资源与内嵌数据
+    ├── article-context.test.js  #   文章上下文：属性读取兜底与锚点启动门
+    ├── article-link.test.js     #   条文链接：两种发布形态的产出与引用识别
+    ├── marks-store.test.js      #   标注存储：增删、汇总、订阅通知与残缺清理
+    ├── note-format.test.js      #   标注格式：Markdown ↔ 编辑器 DOM 往返
+    ├── highlight-plan.test.js   #   标注落点：区间计算、合并与孤儿标注
+    ├── citation-picker.test.js  #   引用选择器：候选、当前项与乱序响应
+    ├── tags.test.js             #   条目标签：命名、去重、交集与排序
+    ├── tokenizer.test.js        #   BERT 分词器与 golden fixture 对齐
+    ├── semantic.test.js         #   语义索引格式、RRF 与评测口径
+    └── docs.test.js             #   文档一致性：README/docs 的链接与锚点可达
 ```
 
 ## 构建期依赖与运行期边界

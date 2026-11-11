@@ -95,6 +95,17 @@ test('落点计划：重叠标注合并成一段并保留全部标注 id，且�
   assert.deepEqual(plain(marks), before, '计划不应修改输入的标注');
 });
 
+test('落点计划：重叠标注按倒序输入时，合并后的 id 仍按起点排序', () => {
+  const plan = makePlan();
+  const marks = [
+    { id: 'b', quote: CIVIL_CODE_585[0].slice(20, 40), start: 20 },
+    { id: 'a', quote: CIVIL_CODE_585[0].slice(10, 30), start: 10 },
+  ];
+  const result = plain(plan.plan(CIVIL_CODE_585, marks));
+  assert.deepEqual(result.byParagraph[0], [{ start: 10, end: 40, ids: ['a', 'b'] }]);
+  assert.deepEqual(result.unresolved, []);
+});
+
 test('落点计划：相邻区间不合并，分别落位', () => {
   const plan = makePlan();
   const result = plain(
