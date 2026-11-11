@@ -6,6 +6,7 @@
   var root = typeof window !== 'undefined' ? window : globalThis;
   var WIN_KEY = 'law-study-platform.mark-window.v1';
   var doc = root.document || null;
+  var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
   var store = root.LawMarkStore ? root.LawMarkStore.create(root.LawMarkStore.localAdapter(root)) : null;
   var editor = null;
   var win = null;
@@ -48,9 +49,9 @@
     var t = esc(s);
     t = t.replace(/`([^`]+)`/g, function (_, c) { return '<code>' + c + '</code>'; });
     t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (all, txt, url) {
-      var cite = citeOf(url);
+      var cite = linker ? linker.citeOf(url) : null;
       if (cite) {
-        return '<a class="cite" href="' + articleHref(cite.docId, cite.slug) + '" data-cite="' + cite.path +
+        return '<a class="cite" href="' + linker.href(cite.docId, cite.slug) + '" data-cite="' + cite.path +
           '" title="Ctrl / Cmd + 点击在新标签页打开">' + txt + '</a>';
       }
       if (/^https?:\/\//i.test(url)) {
@@ -256,21 +257,6 @@
       p.innerHTML = out;
       lineStart = lineEnd;
     });
-  }
-
-  // ---------- 链接 ----------
-
-  function articleHref(docId, slug) {
-    var path = '/d/' + encodeURIComponent(docId) + '/' + encodeURIComponent(slug);
-    if (root.__DSH_PORTABLE) return '#' + path;
-    var base = doc && doc.body && doc.body.dataset ? doc.body.dataset.base || '' : '';
-    return base + path;
-  }
-
-  function citeOf(url) {
-    var m = String(url || '').match(/^#?(?:\/[A-Za-z0-9_.-]+)*\/d\/([A-Za-z0-9_-]+)\/(\d+(?:-\d+)?)$/);
-    if (!m) return null;
-    return { docId: m[1], slug: m[2], path: '/d/' + m[1] + '/' + m[2] };
   }
 
   // ---------- 编辑窗口 ----------
@@ -670,8 +656,7 @@
 
   function citeSource() {
     if (typeof root.__DSH_CITE === 'function') return root.__DSH_CITE;
-    var base = doc && doc.body && doc.body.dataset ? doc.body.dataset.base : '';
-    if (base || !root.fetch || !root.Promise) return null;
+    if (!root.fetch || !root.Promise) return null;
     return function (q) {
       return root.fetch('/api/suggest?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
         .then(function (res) { return res.ok ? res.json() : null; });
@@ -799,7 +784,7 @@
 
   function insertCite(item) {
     if (!item || !editor) return;
-    var html = '<a class="cite" href="' + articleHref(item.docId, item.slug) + '" data-cite="/d/' + item.docId + '/' + item.slug +
+    var html = '<a class="cite" href="' + linker.href(item.docId, item.slug) + '" data-cite="' + linker.path(item.docId, item.slug) +
       '" title="Ctrl / Cmd + 点击在新标签页打开">《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber) + '</a>';
     var range = citeRange || caretRange();
     closeCite(false);
@@ -1015,7 +1000,7 @@
     list.innerHTML = sorted.map(function (r) {
       var title = r.law || r.number ? esc(r.law) + ' ' + esc(r.number) : esc(r.docId) + ' 第' + esc(r.slug) + '条';
       return '<li class="tag-article">' + catBadge(r.category) +
-        '<a class="tag-article-title" href="' + articleHref(r.docId, r.slug) + '">' + title + '</a>' +
+        '<a class="tag-article-title" href="' + linker.href(r.docId, r.slug) + '">' + title + '</a>' +
         '<span class="tag-article-date">' + r.count + ' 处标注</span></li>';
     }).join('');
   }
@@ -1084,7 +1069,6 @@
     mergeSpans: mergeSpans,
     toolFlags: toolFlags,
     layoutOf: layoutOf,
-    citeOf: citeOf,
     toggleTarget: toggleTarget,
     uid: uid,
     anchorRanges: anchorRanges,

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
+const LINK_SOURCE = readFileSync(path.join(ROOT, 'public', 'article-link.js'), 'utf8');
 
 function makeApi(options = {}) {
   const data = new Map();
@@ -19,7 +20,9 @@ function makeApi(options = {}) {
     },
   };
   const sandbox = { window, localStorage: window.localStorage, console, Date, JSON, Math };
-  vm.runInNewContext(SOURCE, sandbox);
+  const context = vm.createContext(sandbox);
+  vm.runInContext(LINK_SOURCE, context);
+  vm.runInContext(SOURCE, context);
   return { api: window.LawMarks, data };
 }
 
@@ -92,14 +95,8 @@ test('小屏判定：粗指针或窄于等于 760px 走全屏编辑', () => {
   assert.equal(api.layoutOf(), 'floating');
 });
 
-test('条文引用：站内链接只认 /d/<docId>/<slug>，序列化取规范路径', () => {
+test('条文引用渲染：两种发布形态下 href 不同，data-cite 始终取规范路径', () => {
   const { api } = makeApi();
-  assert.deepEqual(JSON.parse(JSON.stringify(api.citeOf('/d/civil-code/585'))), { docId: 'civil-code', slug: '585', path: '/d/civil-code/585' });
-  assert.equal(api.citeOf('#/d/civil-code/585').docId, 'civil-code');
-  assert.equal(api.citeOf('/law-study-platform/d/civil-code/120-1').slug, '120-1');
-  assert.equal(api.citeOf('https://example.com/d/civil-code/585'), null, '外站链接不算条文引用');
-  assert.equal(api.citeOf('javascript:alert(1)'), null);
-
   const html = api.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
   assert.match(html, /class="cite"/);
   assert.match(html, /data-cite="\/d\/civil-code\/585"/);

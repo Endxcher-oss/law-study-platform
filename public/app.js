@@ -130,7 +130,7 @@
       var box = form.querySelector('input[name=q]');
       if (box && !box.value.trim()) {
         e.preventDefault();
-        location.assign((document.body.dataset.base || '') + '/search');
+        location.assign('/search');
       }
     });
   });

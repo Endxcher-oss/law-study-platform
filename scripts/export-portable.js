@@ -270,6 +270,7 @@ function main() {
   const data = zlib.gzipSync(Buffer.from(JSON.stringify(sources)), { level: 6 }).toString('base64');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'style.css'), 'utf8');
   const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+  const articleLink = fs.readFileSync(path.join(ROOT, 'public', 'article-link.js'), 'utf8');
   const tags = fs.readFileSync(path.join(ROOT, 'public', 'tags.js'), 'utf8');
   const marksStore = fs.readFileSync(path.join(ROOT, 'public', 'marks-store.js'), 'utf8');
   const marks = fs.readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
@@ -295,6 +296,9 @@ ${css}
 <script>
 window.__DSH_PORTABLE = true;
 ${app.replace(/<\/script/gi, '<\\/script')}
+</script>
+<script>
+${articleLink.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
 ${tags.replace(/<\/script/gi, '<\\/script')}
