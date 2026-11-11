@@ -80,7 +80,7 @@ test('标注存储：新增、编辑、删除都写入同一份信封，读取�
   assert.deepEqual(JSON.parse(adapter.peek()), envelope({ m1: mark(1, '丙') }));
 });
 
-test('标注汇总：按条文分组计数，同一条文缺失的标题从其他标注补齐，支持两种排序', () => {
+test('标注汇总：按条文分组计数，同一条文缺失的标题从其他标注补齐', () => {
   const api = loadApi();
   const store = api.create(memoryAdapter());
 
@@ -96,13 +96,6 @@ test('标注汇总：按条文分组计数，同一条文缺失的标题从其�
   assert.equal(first.number, '第五百1条');
   assert.equal(first.category, '法律');
   assert.equal(first.updatedAt, 1);
-
-  const byCount = plain(api.sortSummary(rows, 'count'));
-  assert.equal(byCount[0].articleId, 'civil-code-1');
-  const byRecent = plain(api.sortSummary(rows, 'recent'));
-  assert.equal(byRecent[0].articleId, 'civil-code-2');
-  assert.deepEqual(plain(api.sortSummary(rows, 'count')), byCount);
-  assert.equal(rows[0].articleId, 'civil-code-1', '排序不就地修改汇总结果');
 });
 
 test('变更通知：写入、编辑、删除都报告受影响的条文 id，取消订阅后不再通知', () => {

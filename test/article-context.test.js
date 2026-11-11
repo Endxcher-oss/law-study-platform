@@ -234,7 +234,6 @@ test('标注装配：锚点存在时只建一次存储、只清理一次，dsh:r
       };
     },
     localAdapter: () => ({}),
-    sortSummary: (rows) => rows,
   };
   const { sandbox, windowEvents } = makeBrowser({ '[data-marks-page]': page }, { LawMarkStore: storeModule });
   vm.runInContext(MARKS_SOURCE, sandbox);
@@ -247,6 +246,30 @@ test('标注装配：锚点存在时只建一次存储、只清理一次，dsh:r
   rendered[0].fn();
   assert.equal(storeCreations, 1, 'dsh:rendered 不应重复创建存储');
   assert.equal(prunes, 1, 'dsh:rendered 不应重复清理');
+});
+
+test('标注装配：/marks 页子节点缺失时渲染不抛错', () => {
+  let storeCreations = 0;
+  const page = { querySelector: () => null };
+  const storeModule = {
+    create() {
+      storeCreations += 1;
+      return {
+        prune: () => 0,
+        subscribe() {},
+        all: () => [],
+        byArticle: () => [],
+        summary: () => [],
+        put() {},
+        remove() {},
+      };
+    },
+    localAdapter: () => ({}),
+  };
+  const { sandbox } = makeBrowser({ '[data-marks-page]': page }, { LawMarkStore: storeModule });
+
+  assert.doesNotThrow(() => vm.runInContext(MARKS_SOURCE, sandbox), '子节点全缺失时不应解引用 null');
+  assert.equal(storeCreations, 1);
 });
 
 test('标签装配：既无标签区块也无 /tags 页的页面不挂标签监听', () => {
