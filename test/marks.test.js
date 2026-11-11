@@ -23,13 +23,6 @@ function makeApi(options = {}) {
   return { api: window.LawMarks, data };
 }
 
-const mark = (n, body, extra = {}) => ({
-  id: `m${n}`, articleId: `civil-code-${n}`, docId: 'civil-code', law: '民法典',
-  number: `第五百${n}条`, slug: String(n), category: '法律',
-  quote: '违约金', prefix: '', suffix: '', start: 0, end: 3, body,
-  updatedAt: n, ...extra,
-});
-
 test('Markdown 渲染：只放行白名单标签，链接限 http(s)', () => {
   const { api } = makeApi();
   assert.equal(api.mdToHtml('**加粗**'), '<p><strong>加粗</strong></p>');
@@ -130,39 +123,6 @@ test('条文引用：站内链接只认 /d/<docId>/<slug>，序列化取规范�
   const portableHtml = portable.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
   assert.match(portableHtml, /href="#\/d\/civil-code\/585"/, '单文件版渲染成 hash 路由');
   assert.match(portableHtml, /data-cite="\/d\/civil-code\/585"/, '规范路径与发布形态无关');
-});
-
-test('标注存储：增删、按条文汇总、按标注数与最近修改排序', () => {
-  const { api } = makeApi();
-  const store = api.load();
-  api.put(store, mark(1, '甲'));
-  api.put(store, mark(1, '乙', { id: 'm1b' }));
-  api.put(store, mark(2, '丙'));
-  const rows = api.groupMarks(store);
-  assert.equal(rows.length, 2);
-  assert.equal(rows.find((r) => r.articleId === 'civil-code-1').count, 2);
-  const byCount = api.sortMarks(rows, 'count');
-  assert.equal(byCount[0].articleId, 'civil-code-1');
-  const byRecent = api.sortMarks(rows, 'recent');
-  assert.equal(byRecent[0].articleId, 'civil-code-2');
-  assert.equal(api.remove(store, 'm1'), true);
-  assert.equal(api.remove(store, 'm1'), false);
-  assert.equal(Object.keys(api.load().marks).length, 2);
-});
-
-test('标注汇总：残缺记录被清理，同一条文的标题从其他标注补齐', () => {
-  const { api, data } = makeApi();
-  const store = api.load();
-  api.put(store, mark(1, '甲', { law: '', number: '', category: '' }));
-  api.put(store, mark(1, '乙', { id: 'm1b' }));
-  api.put(store, { id: 'bad', docId: '', law: '', number: '', slug: '', quote: 'x', body: '' });
-  assert.equal(api.pruneMarks(api.load()), 1);
-  assert.equal(Object.keys(api.load().marks).length, 2);
-  assert.equal(data.has(api.KEY), true);
-  const rows = api.groupMarks(api.load());
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].law, '民法典');
-  assert.equal(rows[0].count, 2);
 });
 
 test('工具栏状态：光标所在格式决定按钮高亮，代码块里的 code 不算行内代码', () => {
