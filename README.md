@@ -47,6 +47,7 @@ PORTABLE_LITE=1 npm run export:portable   # 轻量单文件（约 11 MB，仅关
 | 离线语义检索：验收标准与流程 | [docs/rag-acceptance.md](docs/rag-acceptance.md) |
 | HTTP JSON API | [docs/api.md](docs/api.md) |
 | 质量保障：`verify` 校验什么、测试覆盖 | [docs/quality.md](docs/quality.md) |
+| 标注编辑器浏览器验收：四条流程与证据 | [docs/marks-editor-acceptance.md](docs/marks-editor-acceptance.md) |
 | 如何扩展：加法条、加分类、加注解、换存储 | [docs/extending.md](docs/extending.md) |
 | 已知边界与取舍 | [docs/limits.md](docs/limits.md) |
 | 数据来源与许可 | [docs/data-source.md](docs/data-source.md) |

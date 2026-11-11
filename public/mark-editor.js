@@ -19,6 +19,25 @@
     return node && node.closest && node.closest(tag) ? 'p' : tag;
   }
 
+  function hoistLists(editor) {
+    function listChild(block) {
+      for (var i = 0; i < block.children.length; i += 1) {
+        var tag = block.children[i].tagName;
+        if (tag === 'UL' || tag === 'OL') return block.children[i];
+      }
+      return null;
+    }
+    Array.prototype.slice.call(editor.children).forEach(function (block) {
+      if (block.tagName !== 'P' && block.tagName !== 'DIV') return;
+      var list = listChild(block);
+      if (!list) return;
+      block.parentNode.insertBefore(list, block);
+      if (!block.textContent.replace(/[\s\u00a0]/g, '') && !block.querySelector('br')) {
+        block.parentNode.removeChild(block);
+      }
+    });
+  }
+
   function toolFlags(node, commandState) {
     var inPre = !!(node && node.closest && node.closest('pre'));
     var closest = function (sel) { return !!(node && node.closest && node.closest(sel)); };
@@ -136,8 +155,10 @@
         doc.execCommand('formatBlock', false, toggleTarget(blockNode(sel), tag));
       } else if (name === 'ul') {
         doc.execCommand('insertUnorderedList', false, null);
+        hoistLists(editor);
       } else if (name === 'ol') {
         doc.execCommand('insertOrderedList', false, null);
+        hoistLists(editor);
       } else if (name === 'code') {
         toggleInlineCode(sel);
       } else if (name === 'link') {

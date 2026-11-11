@@ -123,6 +123,11 @@ test('序列化：段落、行内格式与根级行内节点写回 Markdown', ()
   assert.equal(format.serialize(container([el('p', [text('上'), el('br', []), text('下')])])), '上\n下');
   assert.equal(format.serialize(container([el('p', [el('code', [text('x')])])])), '`x`');
   assert.equal(format.serialize(container([el('p', [el('span', [text('原样')])])])), '原样', 'span 只保留内容');
+  assert.equal(
+    format.serialize(container([el('p', [text('前'), el('b', []), text('后')])])),
+    '前后',
+    '空行内标记不留下星号',
+  );
 });
 
 test('序列化：链接优先写回 data-cite，根级引用不拍扁', () => {
