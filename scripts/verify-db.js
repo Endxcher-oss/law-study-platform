@@ -8,6 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { checkCrimeNames } from './lib/crime-names.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const DB = path.join(ROOT, 'db');
@@ -310,6 +312,7 @@ note(`注解：人工 ${curated.length} 条（重点 ${curated.filter((a) => a.l
       const badChars = [...new Set(String(r.text || '').replace(/[\u4e00-\u9fa5A-Za-z0-9 、（）]/g, '').split(''))];
       if (badChars.length) err(`条旨 ${key} 含标点/特殊符号“${badChars.join('')}”：${r.text}`);
     }
+    for (const problem of checkCrimeNames(rubrics)) err(problem);
     let bracketed = 0;
     for (const a of articleById.values()) if (String(a.text || '').includes('【')) bracketed++;
     if (bracketed) err(`有 ${bracketed} 条条文正文含【】，疑似把条旨混进了正文`);

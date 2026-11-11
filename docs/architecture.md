@@ -13,6 +13,7 @@ law-study-platform/
 │   │   ├── gazette-cases/    #   445 件《最高人民法院公报》裁判文书 JSON + manifest.json
 │   │   └── LICENSE           #   语料来源与许可（CC0-1.0）
 │   ├── taxonomy/departments.json  # ★ 法律部门权威映射（docId → 部门）
+│   ├── taxonomy/crime-names.json  # ★ 分则罪名的官方对照（条旨校对依据，不进 db）
 │   └── annotations/
 │       ├── curated.mjs       # ★ AIGC 生成的疑难注解（编辑层收录的业务文件）
 │       └── rubrics.mjs       # ★ AIGC 生成的条文主旨（条旨）

@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDb, DB } from '../server/db.js';
+import { checkCrimeNames, loadCrimeNames } from '../scripts/lib/crime-names.js';
 
 const db = getDb();
 const rawLinks = JSON.parse(fs.readFileSync(path.join(DB, 'links.json'), 'utf8'));
@@ -251,6 +252,18 @@ test('条旨（db/rubrics.json）：人工编辑层，逐条指向真实条文�
   for (const a of db.articles.values()) {
     assert.ok(!(a.text || '').includes('【'), `${a.docId} ${a.displayNumber} 正文含【】`);
   }
+});
+
+test('条旨与两高确定的官方罪名逐条一致', () => {
+  const raw = JSON.parse(fs.readFileSync(path.join(DB, 'rubrics.json'), 'utf8'));
+  const problems = checkCrimeNames(raw.rubrics);
+  assert.deepEqual(problems, [], problems.join('\n'));
+  const table = loadCrimeNames();
+  const scoped = raw.rubrics.filter((r) => r.docId === 'criminal-law' && Number(r.slug.split('-')[0]) >= 102);
+  assert.equal(table.entries.length, scoped.length, '罪名表应逐条覆盖分则条旨');
+  const named = table.entries.filter((e) => e.names.length > 0);
+  assert.ok(named.length > 350, `有官方罪名的条文偏少：${named.length}`);
+  assert.ok(table.entries.length - named.length > 30, '无官方罪名的条文应有显式空名');
 });
 
 test('附则：粘在末条正文里的“附 则”标题被剥离，其后条文归入附则', () => {
