@@ -19,9 +19,7 @@
   var editorComposing = false;
   var citeRange = null;
   var citeTimer = null;
-  var citeItems = [];
-  var citeIndex = -1;
-  var citeSeq = 0;
+  var citePicker = null;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -154,6 +152,9 @@
     ].join('');
     doc.body.appendChild(win);
     editor = win.querySelector('.mark-editor');
+    if (root.LawCitationPicker) {
+      citePicker = root.LawCitationPicker.create({ search: searchCite, onChange: renderPicker });
+    }
 
     win.addEventListener('focusin', function () { win.classList.add('is-focused'); });
     win.addEventListener('focusout', function () {
@@ -217,19 +218,19 @@
     citeInput.addEventListener('input', function () {
       var q = citeInput.value.trim();
       if (citeTimer) { root.clearTimeout(citeTimer); citeTimer = null; }
-      if (!q) { citeSeq += 1; renderCite([], ''); return; }
-      citeTimer = root.setTimeout(function () { queryCite(q); }, 150);
+      if (!q) { citePicker.query(''); return; }
+      citeTimer = root.setTimeout(function () { citePicker.query(q); }, 150);
     });
     citeInput.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowDown') { e.preventDefault(); setCiteIndex(citeIndex + 1); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); setCiteIndex(citeIndex - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (citeIndex >= 0) insertCite(citeItems[citeIndex]); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); citePicker.setIndex(citePicker.index() + 1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); citePicker.setIndex(citePicker.index() - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); var item = citePicker.current(); if (item) insertCite(item); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCite(true); }
     });
     win.querySelector('.mark-cite-list').addEventListener('click', function (e) {
       var li = e.target.closest('.mark-cite-item');
       if (!li) return;
-      var item = citeItems[Number(li.getAttribute('data-index'))];
+      var item = citePicker.items()[Number(li.getAttribute('data-index'))];
       if (item) insertCite(item);
     });
 
@@ -465,55 +466,29 @@
     return win ? win.querySelector('.mark-cite') : null;
   }
 
-  function renderCite(items, q) {
+  function searchCite(q) {
+    var source = citeSource();
+    if (!source) return null;
+    return source(q);
+  }
+
+  function renderPicker() {
     var panel = citePanel();
-    if (!panel) return;
-    citeItems = items;
-    citeIndex = items.length ? 0 : -1;
-    panel.querySelector('.mark-cite-list').innerHTML = items.map(function (item, i) {
+    if (!panel || !citePicker) return;
+    var state = citePicker.state();
+    panel.querySelector('.mark-cite-list').innerHTML = state.items.map(function (item, i) {
       var label = '《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber);
       var snippet = item.snippet ? esc(String(item.snippet).slice(0, 60)) : '';
-      return '<li role="option" aria-selected="' + (i === 0 ? 'true' : 'false') + '" class="mark-cite-item' +
-        (i === 0 ? ' is-active' : '') + '" data-index="' + i + '">' +
+      var active = i === state.index;
+      return '<li role="option" aria-selected="' + (active ? 'true' : 'false') + '" class="mark-cite-item' +
+        (active ? ' is-active' : '') + '" data-index="' + i + '">' +
         '<span class="mark-cite-label">' + label + '</span>' +
         (snippet ? '<span class="mark-cite-snippet">' + snippet + '</span>' : '') +
         '</li>';
     }).join('');
     var empty = panel.querySelector('.mark-cite-empty');
     empty.textContent = '没有匹配的条文';
-    empty.hidden = !q || !!items.length;
-  }
-
-  function setCiteIndex(next) {
-    if (!citeItems.length) return;
-    citeIndex = (next + citeItems.length) % citeItems.length;
-    var list = citePanel().querySelector('.mark-cite-list');
-    Array.prototype.forEach.call(list.children, function (li, i) {
-      li.classList.toggle('is-active', i === citeIndex);
-      li.setAttribute('aria-selected', i === citeIndex ? 'true' : 'false');
-    });
-  }
-
-  function queryCite(q) {
-    var source = citeSource();
-    if (!source) return;
-    var mine = ++citeSeq;
-    var apply = function (data) {
-      if (mine !== citeSeq) return;
-      var items = data && data.articles
-        ? data.articles.filter(function (a) { return a.kind === 'article' && a.slug; })
-        : [];
-      renderCite(items, q);
-    };
-    var out;
-    try {
-      out = source(q);
-    } catch (err) {
-      apply(null);
-      return;
-    }
-    if (out && typeof out.then === 'function') out.then(apply, function () { apply(null); });
-    else apply(out);
+    empty.hidden = !state.query || !!state.items.length;
   }
 
   function caretRange() {
@@ -535,7 +510,7 @@
 
   function openCite() {
     var panel = citePanel();
-    if (!panel || !citeSource()) return;
+    if (!panel || !citeSource() || !citePicker) return;
     if (!panel.hidden) {
       closeCite(true);
       return;
@@ -543,8 +518,7 @@
     citeRange = caretRange();
     panel.hidden = false;
     panel.querySelector('.mark-cite-input').value = '';
-    citeSeq += 1;
-    renderCite([], '');
+    citePicker.open();
     markCiteActive(true);
     panel.querySelector('.mark-cite-input').focus();
   }
@@ -552,11 +526,13 @@
   function closeCite(focus) {
     var panel = citePanel();
     markCiteActive(false);
-    if (!panel || panel.hidden) return;
-    panel.hidden = true;
-    citeItems = [];
-    citeIndex = -1;
     if (citeTimer) { root.clearTimeout(citeTimer); citeTimer = null; }
+    if (citePicker) citePicker.close();
+    if (!panel || panel.hidden) {
+      if (focus && editor) editor.focus();
+      return;
+    }
+    panel.hidden = true;
     if (focus && editor) editor.focus();
   }
 
@@ -582,8 +558,11 @@
 
   function insertCite(item) {
     if (!item || !editor) return;
-    var html = '<a class="cite" href="' + linker.href(item.docId, item.slug) + '" data-cite="' + linker.path(item.docId, item.slug) +
-      '" title="Ctrl / Cmd + 点击在新标签页打开">《' + esc(item.docShortTitle) + '》' + esc(item.displayNumber) + '</a>';
+    var html = format.citeLink({
+      docId: item.docId,
+      slug: item.slug,
+      label: '《' + item.docShortTitle + '》' + item.displayNumber,
+    });
     var range = citeRange || caretRange();
     closeCite(false);
     editor.focus();

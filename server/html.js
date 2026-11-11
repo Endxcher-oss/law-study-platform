@@ -130,6 +130,7 @@ ${body}
 <script src="/assets/marks-store.js" defer></script>
 <script src="/assets/note-format.js" defer></script>
 <script src="/assets/highlight-plan.js" defer></script>
+<script src="/assets/citation-picker.js" defer></script>
 <script src="/assets/marks.js" defer></script>
 <script src="/assets/graph.js" defer></script>
 <a class="to-top" href="#top" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 19.5V6.2M5.7 12.5 12 6l6.3 6.5"/></svg></a>
