@@ -15,12 +15,12 @@
     ['category', 'data-category'],
   ];
 
-  function blank() {
+  function emptyContext() {
     return { articleId: '', docId: '', law: '', number: '', slug: '', date: '', category: '' };
   }
 
   function read(el) {
-    var ctx = blank();
+    var ctx = emptyContext();
     if (!el || typeof el.getAttribute !== 'function') return ctx;
     FIELDS.forEach(function (field) {
       ctx[field[0]] = el.getAttribute(field[1]) || '';
