@@ -4,6 +4,7 @@
  */
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
+  var linker = window.LawArticleLink ? window.LawArticleLink.create({ portable: !!window.__DSH_PORTABLE }) : null;
 
   function setup() {
     var dialog = document.querySelector('.graph-dialog');
@@ -42,9 +43,7 @@
     var box = { x: initial.x, y: initial.y, w: initial.w, h: initial.h };
 
     function nodeHref(node) {
-      if (window.__DSH_PORTABLE) return '#' + node.href;
-      var base = (document.body && document.body.dataset && document.body.dataset.base) || '';
-      return base + node.href;
+      return linker.fromPath(node.href);
     }
 
     function el(name, attrs) {

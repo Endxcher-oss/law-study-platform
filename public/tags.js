@@ -205,17 +205,8 @@
 
   if (typeof document === 'undefined') return;
 
+  var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
   var state = { selected: [], sort: 'count' };
-
-  function base() {
-    if (root.__DSH_PORTABLE) return '#';
-    var b = document.body && document.body.dataset ? document.body.dataset.base : '';
-    return b || '';
-  }
-
-  function articleHref(e) {
-    return base() + '/d/' + encodeURIComponent(e.docId) + '/' + encodeURIComponent(e.slug);
-  }
 
   function metaOf(block) {
     return {
@@ -353,7 +344,7 @@
         .map(function (e) {
           return (
             '<li class="tag-article">' + categoryBadge(categoryOf(e)) +
-            '<a class="tag-article-title" href="' + articleHref(e) + '">' + esc(e.law) + ' ' + esc(e.number) + '</a>' +
+            '<a class="tag-article-title" href="' + linker.href(e.docId, e.slug) + '">' + esc(e.law) + ' ' + esc(e.number) + '</a>' +
             '<span class="tag-article-date">' + esc(formatTime(e.updatedAt)) + '</span>' +
             '<span class="tag-chips">' + e.tags.map(function (t) {
               return '<span class="tag-item"><span class="chip is-static">' + esc(t.name) + '</span>' +
