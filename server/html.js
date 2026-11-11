@@ -124,6 +124,7 @@ ${body}
   </div>
 </footer>
 <script src="/assets/app.js" defer></script>
+<script src="/assets/article-context.js" defer></script>
 <script src="/assets/article-link.js" defer></script>
 <script src="/assets/tags.js" defer></script>
 <script src="/assets/marks-store.js" defer></script>

@@ -575,6 +575,7 @@ test('标签页：标签集合与排序控件就位，条文页右侧有标签�
   assert.ok(tags.body.includes('data-tags-page'), '标签页缺少客户端挂载点');
   assert.match(tags.body, /<option value="count" selected>标签数<\/option>/, '默认按标签数排序');
   assert.ok(tags.body.includes('data-tag-cloud') && tags.body.includes('data-tag-articles'), '标签页缺少标签云或列表容器');
+  assert.ok(tags.body.includes('data-categories'), '标签页保留类别兜底属性（旧记录读取）');
   assert.ok(tags.body.includes('src="/assets/tags.js"'), '标签页应加载标签脚本');
 
   const article = await html('/d/civil-code/585');
@@ -590,6 +591,7 @@ test('标注页：只列条文与标注处数，条文页给铅笔入口', async
   assert.ok(page.body.includes('data-marks-page'), '标注页缺少客户端挂载点');
   assert.match(page.body, /<option value="count" selected>标注数<\/option>/, '默认按标注数排序');
   assert.ok(page.body.includes('data-marks-list') && page.body.includes('data-marks-empty'), '标注页缺少列表或空状态');
+  assert.ok(!page.body.includes('data-categories'), '标注页不再输出无人读取的类别映射');
   assert.ok(page.body.includes('src="/assets/marks.js"'), '标注页应加载标注脚本');
 
   const article = await html('/d/civil-code/585');
