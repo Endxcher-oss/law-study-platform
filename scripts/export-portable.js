@@ -273,6 +273,7 @@ function main() {
   const articleLink = fs.readFileSync(path.join(ROOT, 'public', 'article-link.js'), 'utf8');
   const tags = fs.readFileSync(path.join(ROOT, 'public', 'tags.js'), 'utf8');
   const marksStore = fs.readFileSync(path.join(ROOT, 'public', 'marks-store.js'), 'utf8');
+  const noteFormat = fs.readFileSync(path.join(ROOT, 'public', 'note-format.js'), 'utf8');
   const marks = fs.readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
   const graph = fs.readFileSync(path.join(ROOT, 'public', 'graph.js'), 'utf8');
   const bundle = buildBundle('public/portable-app');
@@ -305,6 +306,9 @@ ${tags.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
 ${marksStore.replace(/<\/script/gi, '<\\/script')}
+</script>
+<script>
+${noteFormat.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
 ${marks.replace(/<\/script/gi, '<\\/script')}
