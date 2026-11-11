@@ -90,6 +90,7 @@
     function open(o) {
       var opts = o || {};
       fallback = opts.rect || fallback;
+      if (win && !win.isConnected && doc.body) doc.body.appendChild(win);
       isOpen = true;
       syncViewport();
       applyLayout();
