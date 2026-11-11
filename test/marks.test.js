@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SOURCE = readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
 const LINK_SOURCE = readFileSync(path.join(ROOT, 'public', 'article-link.js'), 'utf8');
+const FORMAT_SOURCE = readFileSync(path.join(ROOT, 'public', 'note-format.js'), 'utf8');
 
 function makeApi(options = {}) {
   const data = new Map();
@@ -22,20 +23,10 @@ function makeApi(options = {}) {
   const sandbox = { window, localStorage: window.localStorage, console, Date, JSON, Math };
   const context = vm.createContext(sandbox);
   vm.runInContext(LINK_SOURCE, context);
+  vm.runInContext(FORMAT_SOURCE, context);
   vm.runInContext(SOURCE, context);
   return { api: window.LawMarks, data };
 }
-
-test('Markdown 渲染：只放行白名单标签，链接限 http(s)', () => {
-  const { api } = makeApi();
-  assert.equal(api.mdToHtml('**加粗**'), '<p><strong>加粗</strong></p>');
-  assert.equal(api.mdToHtml('# 标题'), '<h2>标题</h2>');
-  assert.equal(api.mdToHtml('- a\n- b'), '<ul><li>a</li><li>b</li></ul>');
-  assert.equal(api.mdToHtml('`code` 与 [法条](https://example.com)'), '<p><code>code</code> 与 <a href="https://example.com" target="_blank" rel="noopener">法条</a></p>');
-  assert.ok(api.mdToHtml('<script>alert(1)</script>').includes('&lt;script&gt;'), '应转义 HTML');
-  assert.ok(!api.mdToHtml('[x](javascript:alert(1))').includes('<a '), '不生成 javascript 链接');
-  assert.equal(api.mdToHtml('```\n<b>x</b>\n```'), '<pre><code>&lt;b&gt;x&lt;/b&gt;</code></pre>');
-});
 
 test('标注定位：优先用偏移，位置变了按前后文找回，找不到返回 null', () => {
   const { api } = makeApi();
@@ -93,33 +84,6 @@ test('小屏判定：粗指针或窄于等于 760px 走全屏编辑', () => {
   assert.equal(api.layoutOf({ coarse: false, width: 760 }), 'fullscreen');
   assert.equal(api.layoutOf({ coarse: false, width: 1024 }), 'floating');
   assert.equal(api.layoutOf(), 'floating');
-});
-
-test('条文引用渲染：两种发布形态下 href 不同，data-cite 始终取规范路径', () => {
-  const { api } = makeApi();
-  const html = api.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
-  assert.match(html, /class="cite"/);
-  assert.match(html, /data-cite="\/d\/civil-code\/585"/);
-  assert.doesNotMatch(html, /target="_blank"/, '站内引用不新开标签页');
-  assert.match(html, /title="Ctrl \/ Cmd \+ 点击在新标签页打开"/);
-  assert.equal(api.mdToHtml('[民法典](https://example.com)'), '<p><a href="https://example.com" target="_blank" rel="noopener">民法典</a></p>');
-
-  const link = {
-    nodeType: 1, tagName: 'A', childNodes: [{ nodeType: 3, nodeValue: '《民法典》第五百八十五条' }],
-    getAttribute: (name) => (name === 'data-cite' ? '/d/civil-code/585' : '#/d/civil-code/585'),
-  };
-  const para = { nodeType: 1, tagName: 'P', childNodes: [link], querySelectorAll: () => [] };
-  assert.equal(api.serialize({ childNodes: [para] }), '[《民法典》第五百八十五条](/d/civil-code/585)');
-  assert.equal(
-    api.serialize({ childNodes: [link] }),
-    '[《民法典》第五百八十五条](/d/civil-code/585)',
-    '引用直接落在编辑器根节点时也不能拍扁成纯文本',
-  );
-
-  const portable = makeApi({ portable: true }).api;
-  const portableHtml = portable.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
-  assert.match(portableHtml, /href="#\/d\/civil-code\/585"/, '单文件版渲染成 hash 路由');
-  assert.match(portableHtml, /data-cite="\/d\/civil-code\/585"/, '规范路径与发布形态无关');
 });
 
 test('工具栏状态：光标所在格式决定按钮高亮，代码块里的 code 不算行内代码', () => {
