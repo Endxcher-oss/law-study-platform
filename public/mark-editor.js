@@ -435,7 +435,18 @@
       return !!current;
     }
 
+    function saveOnHide() {
+      if (current) saveCurrent();
+    }
+
+    function onVisibilityChange() {
+      if (doc.visibilityState === 'hidden' && current) saveCurrent();
+    }
+
     if (!doc) return { open: function () {}, close: function () {}, isOpen: function () { return false; } };
+
+    root.addEventListener('pagehide', saveOnHide);
+    doc.addEventListener('visibilitychange', onVisibilityChange);
 
     return { open: open, close: close, isOpen: isOpen };
   }

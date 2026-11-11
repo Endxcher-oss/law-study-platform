@@ -128,6 +128,23 @@ test('序列化：段落、行内格式与根级行内节点写回 Markdown', ()
     '前后',
     '空行内标记不留下星号',
   );
+  ['strong', 'b', 'em', 'i', 'code'].forEach((tagName) => {
+    assert.equal(
+      format.serialize(container([el('p', [el(tagName, [el('br', [])])])])),
+      '',
+      `${tagName} 只含换行时整块不留下标记`,
+    );
+  });
+  assert.equal(
+    format.serialize(container([el('p', [el('a', [el('br', [])], { href: '/d/civil-code/585' })])])),
+    '',
+    '链接只含换行时整块不留下标记',
+  );
+  assert.equal(
+    format.serialize(container([el('p', [el('b', [text('a'), el('br', []), text('b')])])])),
+    '**a\nb**',
+    '有内容的行内标记保留换行',
+  );
 });
 
 test('序列化：链接优先写回 data-cite，根级引用不拍扁', () => {

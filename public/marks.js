@@ -232,6 +232,18 @@
     return '<span class="badge ' + (CATEGORY_CLASS[category] || 'cat-other') + '">' + esc(category || '其他') + '</span>';
   }
 
+  function sortSummary(rows, mode) {
+    var list = rows.slice();
+    list.sort(function (a, b) {
+      if (mode === 'recent') {
+        if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
+        return b.count - a.count || String(a.law).localeCompare(String(b.law), 'zh');
+      }
+      return b.count - a.count || String(a.law).localeCompare(String(b.law), 'zh') || String(a.number).localeCompare(String(b.number), 'zh');
+    });
+    return list;
+  }
+
   function renderMarksPage() {
     var page = doc.querySelector('[data-marks-page]');
     if (!page) return;
@@ -242,24 +254,26 @@
     var head = page.querySelector('[data-marks-head]');
     var select = page.querySelector('[data-marks-sort]');
     var mode = select ? select.value : 'count';
-    var sorted = root.LawMarkStore.sortSummary(rows, mode);
+    var sorted = sortSummary(rows, mode);
     var total = store.all().length;
 
     if (!rows.length) {
-      empty.hidden = false;
-      head.hidden = true;
-      list.innerHTML = '';
+      if (empty) empty.hidden = false;
+      if (head) head.hidden = true;
+      if (list) list.innerHTML = '';
       return;
     }
-    empty.hidden = true;
-    head.hidden = false;
-    count.textContent = total + ' 处标注 · ' + rows.length + ' 条条文';
-    list.innerHTML = sorted.map(function (r) {
-      var title = r.law || r.number ? esc(r.law) + ' ' + esc(r.number) : esc(r.docId) + ' 第' + esc(r.slug) + '条';
-      return '<li class="tag-article">' + catBadge(r.category) +
-        '<a class="tag-article-title" href="' + linker.href(r.docId, r.slug) + '">' + title + '</a>' +
-        '<span class="tag-article-date">' + r.count + ' 处标注</span></li>';
-    }).join('');
+    if (empty) empty.hidden = true;
+    if (head) head.hidden = false;
+    if (count) count.textContent = total + ' 处标注 · ' + rows.length + ' 条条文';
+    if (list) {
+      list.innerHTML = sorted.map(function (r) {
+        var title = r.law || r.number ? esc(r.law) + ' ' + esc(r.number) : esc(r.docId) + ' 第' + esc(r.slug) + '条';
+        return '<li class="tag-article">' + catBadge(r.category) +
+          '<a class="tag-article-title" href="' + linker.href(r.docId, r.slug) + '">' + title + '</a>' +
+          '<span class="tag-article-date">' + r.count + ' 处标注</span></li>';
+      }).join('');
+    }
   }
 
   function initMarksPage() {

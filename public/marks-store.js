@@ -29,18 +29,6 @@
     return mark.articleId || (mark.docId + ':' + mark.number);
   }
 
-  function sortSummary(rows, mode) {
-    var list = rows.slice();
-    list.sort(function (a, b) {
-      if (mode === 'recent') {
-        if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
-        return b.count - a.count || String(a.law).localeCompare(String(b.law), 'zh');
-      }
-      return b.count - a.count || String(a.law).localeCompare(String(b.law), 'zh') || String(a.number).localeCompare(String(b.number), 'zh');
-    });
-    return list;
-  }
-
   function localAdapter(target) {
     var host = target || root;
     return {
@@ -204,6 +192,5 @@
     KEY: KEY,
     create: create,
     localAdapter: localAdapter,
-    sortSummary: sortSummary,
   };
 })();
