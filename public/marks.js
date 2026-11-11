@@ -1,12 +1,12 @@
-/* 条文标注：选中条文文字后在浏览器本地记录标注，正文高亮，/marks 汇总。数据存 localStorage，禁用 JS 时隐藏入口。 */
+/* 条文标注：选中条文文字后在浏览器本地记录标注，正文高亮，/marks 汇总；记录读写与变更通知由 marks-store 承担，禁用 JS 时隐藏入口。 */
 
 (function () {
   'use strict';
 
   var root = typeof window !== 'undefined' ? window : globalThis;
-  var KEY = 'law-study-platform.marks.v1';
   var WIN_KEY = 'law-study-platform.mark-window.v1';
   var doc = root.document || null;
+  var store = root.LawMarkStore ? root.LawMarkStore.create(root.LawMarkStore.localAdapter(root)) : null;
   var editor = null;
   var win = null;
   var current = null;
@@ -40,34 +40,6 @@
     var coarse = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
     var width = typeof root.innerWidth === 'number' ? root.innerWidth : Infinity;
     return layoutOf({ coarse: coarse, width: width });
-  }
-
-  function load() {
-    try {
-      var raw = root.localStorage && root.localStorage.getItem(KEY);
-      var data = raw ? JSON.parse(raw) : null;
-      if (data && data.marks && typeof data.marks === 'object') return data;
-    } catch (err) { /* 隐私模式或 file:// 限制时退化为空 */ }
-    return { version: 1, marks: {} };
-  }
-
-  function save(store) {
-    try {
-      root.localStorage.setItem(KEY, JSON.stringify(store));
-    } catch (err) { /* 同上 */ }
-  }
-
-  function put(store, mark) {
-    store.marks[mark.id] = mark;
-    save(store);
-    return mark;
-  }
-
-  function remove(store, id) {
-    if (!store.marks[id]) return false;
-    delete store.marks[id];
-    save(store);
-    return true;
   }
 
   // ---------- Markdown 渲染（白名单，先转义再拼标签） ----------
@@ -284,53 +256,6 @@
       p.innerHTML = out;
       lineStart = lineEnd;
     });
-  }
-
-  // ---------- 汇总 ----------
-
-  function groupMarks(store) {
-    var by = {};
-    Object.keys(store.marks).forEach(function (id) {
-      var m = store.marks[id];
-      var key = m.articleId || (m.docId + ':' + m.number);
-      var row = by[key];
-      if (!row) {
-        row = by[key] = { articleId: key, docId: m.docId, law: m.law, number: m.number, slug: m.slug, category: m.category, count: 0, updatedAt: 0 };
-      } else {
-        ['docId', 'law', 'number', 'slug', 'category'].forEach(function (field) {
-          if (!row[field] && m[field]) row[field] = m[field];
-        });
-      }
-      row.count += 1;
-      row.updatedAt = Math.max(row.updatedAt, m.updatedAt || 0);
-    });
-    return Object.keys(by).map(function (k) { return by[k]; });
-  }
-
-  // 删除拿不到条文链接的记录（早期版本或异常状态留下的空壳）。
-  function pruneMarks(store) {
-    var removed = 0;
-    Object.keys(store.marks).forEach(function (id) {
-      var m = store.marks[id];
-      if (!m || !m.docId || !m.slug) {
-        delete store.marks[id];
-        removed += 1;
-      }
-    });
-    if (removed) save(store);
-    return removed;
-  }
-
-  function sortMarks(rows, mode) {
-    var list = rows.slice();
-    list.sort(function (a, b) {
-      if (mode === 'recent') {
-        if (b.updatedAt !== a.updatedAt) return b.updatedAt - a.updatedAt;
-        return b.count - a.count || String(a.law).localeCompare(String(b.law), 'zh');
-      }
-      return b.count - a.count || String(a.law).localeCompare(String(b.law), 'zh') || String(a.number).localeCompare(String(b.number), 'zh');
-    });
-    return list;
   }
 
   // ---------- 链接 ----------
@@ -660,7 +585,6 @@
     if (!current || !editor) return;
     if (saveTimer) { root.clearTimeout(saveTimer); saveTimer = null; }
     var body = serialize(editor).trim();
-    var store = load();
     var m = current.mark;
     if (!m.id) {
       m.id = uid();
@@ -668,21 +592,18 @@
     }
     m.body = body;
     m.updatedAt = Date.now();
-    put(store, m);
+    store.put(m);
     current.mark = m;
     setStatus(body ? '已自动保存' : '空标注，仍会高亮');
-    refreshPage();
   }
 
   function deleteCurrent() {
     if (saveTimer) { root.clearTimeout(saveTimer); saveTimer = null; }
     if (!current) { if (win) win.hidden = true; lockScroll(false); return; }
-    var store = load();
-    if (current.mark.id) remove(store, current.mark.id);
+    if (current.mark.id) store.remove(current.mark.id);
     current = null;
     if (win) { win.hidden = true; win.classList.remove('is-focused'); }
     lockScroll(false);
-    refreshPage();
   }
 
   function closeEditor() {
@@ -956,11 +877,7 @@
 
   function refreshArticle(el) {
     var ctx = articleContext(el);
-    var store = load();
-    var marks = Object.keys(store.marks).map(function (id) { return store.marks[id]; }).filter(function (m) {
-      return m.articleId === ctx.articleId;
-    });
-    applyHighlights(el, marks);
+    applyHighlights(el, store.byArticle(ctx.articleId));
   }
 
   var selectionUpdate = null;
@@ -980,8 +897,7 @@
       segments: hit.segments && hit.segments.length > 1 ? hit.segments : undefined,
       body: '', createdAt: Date.now(), updatedAt: Date.now(),
     };
-    put(load(), mark);
-    refreshArticle(el);
+    store.put(mark);
     pendingSelection = null;
     pendingBox = null;
     hidePicker();
@@ -1054,8 +970,8 @@
       var mk = e.target.closest('mark.user-mark');
       if (!mk) return;
       var id = mk.getAttribute('data-mark-id');
-      var store = load();
-      var mark = store.marks[id];
+      var found = store.all().filter(function (mark) { return mark.id === id; });
+      var mark = found[0];
       if (!mark) return;
       openEditor(mark, mk.getBoundingClientRect());
     });
@@ -1077,16 +993,15 @@
   function renderMarksPage() {
     var page = doc.querySelector('[data-marks-page]');
     if (!page) return;
-    var store = load();
-    var rows = groupMarks(store);
+    var rows = store.summary();
     var list = page.querySelector('[data-marks-list]');
     var empty = page.querySelector('[data-marks-empty]');
     var count = page.querySelector('[data-marks-count]');
     var head = page.querySelector('[data-marks-head]');
     var select = page.querySelector('[data-marks-sort]');
     var mode = select ? select.value : 'count';
-    var sorted = sortMarks(rows, mode);
-    var total = Object.keys(store.marks).length;
+    var sorted = root.LawMarkStore.sortSummary(rows, mode);
+    var total = store.all().length;
 
     if (!rows.length) {
       empty.hidden = false;
@@ -1135,7 +1050,9 @@
 
   function boot() {
     if (!doc) return;
-    pruneMarks(load());
+    if (!store && root.LawMarkStore) store = root.LawMarkStore.create(root.LawMarkStore.localAdapter(root));
+    if (!store) return;
+    store.prune();
     doc.addEventListener('selectionchange', updateTools);
     initArticle();
     initMarksPage();
@@ -1157,26 +1074,18 @@
       initArticle();
       initMarksPage();
     });
-    root.addEventListener('storage', renderMarksPage);
+    store.subscribe(refreshPage);
   }
 
   var api = {
-    KEY: KEY,
     mdToHtml: mdToHtml,
     serialize: serialize,
     resolveAnchor: resolveAnchor,
     mergeSpans: mergeSpans,
-    load: load,
-    save: save,
-    put: put,
-    remove: remove,
-    groupMarks: groupMarks,
-    pruneMarks: pruneMarks,
     toolFlags: toolFlags,
     layoutOf: layoutOf,
     citeOf: citeOf,
     toggleTarget: toggleTarget,
-    sortMarks: sortMarks,
     uid: uid,
     anchorRanges: anchorRanges,
   };
