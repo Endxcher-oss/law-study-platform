@@ -73,7 +73,7 @@ law-study-platform/
 │       ├── tokenizer.js      #     包装 scripts/lib/bert-tokenizer.js
 │       ├── index.js          #     LSI1 解析、int8 点积、topK
 │       └── fusion.js         #     RRF k=60
-└── test/                     # node:test 测试（182 项）
+└── test/                     # node:test 测试（183 项）
     ├── refs.test.js          #   引用抽取引擎
     ├── db.test.js            #   数据库结构与不变式
     ├── search.test.js        #   检索、排序、分页、高亮
