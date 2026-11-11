@@ -46,78 +46,13 @@
 
   // ---------- 定位 ----------
 
-  function resolveAnchor(text, mark) {
-    var quote = String(mark.quote || '');
-    if (!quote) return null;
-    if (typeof mark.start === 'number' && text.slice(mark.start, mark.start + quote.length) === quote) {
-      return { start: mark.start, end: mark.start + quote.length };
-    }
-    var at = -1;
-    if (mark.prefix) at = text.indexOf(mark.prefix + quote);
-    if (at >= 0) {
-      var s = at + mark.prefix.length;
-      return { start: s, end: s + quote.length };
-    }
-    at = text.indexOf(quote);
-    if (at >= 0) return { start: at, end: at + quote.length };
-    return null;
-  }
-
-  function anchorRanges(text, mark) {
-    var segs = mark.segments && mark.segments.length ? mark.segments : [mark];
-    var out = [];
-    segs.forEach(function (s) {
-      var hit = resolveAnchor(text, s);
-      if (hit) out.push(hit);
-    });
-    return out;
-  }
-
-  function mergeSpans(spans) {
-    spans.sort(function (a, b) { return a.start - b.start || a.end - b.end; });
-    var merged = [];
-    spans.forEach(function (s) {
-      var last = merged[merged.length - 1];
-      if (last && s.start < last.end) {
-        last.end = Math.max(last.end, s.end);
-        if (last.ids.indexOf(s.ids[0]) < 0) last.ids.push(s.ids[0]);
-      } else {
-        merged.push({ start: s.start, end: s.end, ids: s.ids.slice() });
-      }
-    });
-    return merged;
-  }
-
   function applyHighlights(el, marks) {
     var paras = Array.prototype.slice.call(el.querySelectorAll('p.para'));
     if (!paras.length) return;
-    var text = paras.map(function (p) { return p.textContent; }).join('');
-    var spans = [];
-    marks.forEach(function (m) {
-      anchorRanges(text, m).forEach(function (hit) {
-        spans.push({ start: hit.start, end: hit.end, ids: [m.id] });
-      });
-    });
-    var merged = mergeSpans(spans);
-    var lineStart = 0;
-    paras.forEach(function (p) {
-      var pt = p.textContent;
-      var lineEnd = lineStart + pt.length;
-      var local = merged.filter(function (s) { return s.end > lineStart && s.start < lineEnd; });
-      var out = '';
-      var pos = 0;
-      local.forEach(function (s) {
-        var a = Math.max(0, s.start - lineStart);
-        var b = Math.min(pt.length, s.end - lineStart);
-        if (b <= pos) return;
-        a = Math.max(a, pos);
-        out += esc(pt.slice(pos, a));
-        out += '<mark class="user-mark" data-mark-id="' + s.ids[0] + '" data-mark-ids="' + s.ids.join(',') + '">' + esc(pt.slice(a, b)) + '</mark>';
-        pos = b;
-      });
-      out += esc(pt.slice(pos));
-      p.innerHTML = out;
-      lineStart = lineEnd;
+    var texts = paras.map(function (p) { return p.textContent; });
+    var result = root.LawHighlightPlan.plan(texts, marks);
+    paras.forEach(function (p, i) {
+      p.innerHTML = root.LawHighlightPlan.renderParagraph(texts[i], result.byParagraph[i] || []);
     });
   }
 
@@ -925,13 +860,10 @@
   }
 
   var api = {
-    resolveAnchor: resolveAnchor,
-    mergeSpans: mergeSpans,
     toolFlags: toolFlags,
     layoutOf: layoutOf,
     toggleTarget: toggleTarget,
     uid: uid,
-    anchorRanges: anchorRanges,
   };
 
   root.LawMarks = api;
