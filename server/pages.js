@@ -1242,15 +1242,13 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '裁判文书', href: '/gazet
 
 export function marksPage(db) {
   const meta = metaFromDb(db);
-  const categories = {};
-  for (const d of db.docs.values()) categories[d.id] = d.category;
   const body = `
 ${crumbs([{ href: '/', label: '首页' }, { href: '/marks', label: '标注' }])}
 <section class="page-head">
   <h1>标注</h1>
 </section>
 
-<section class="block mark-page" data-marks-page data-categories="${esc(JSON.stringify(categories))}">
+<section class="block mark-page" data-marks-page>
   <p class="empty" data-marks-empty hidden>还没有标注。在条文页选中文字，点正文右上角的铅笔即可添加。</p>
   <div class="tag-list-head" data-marks-head>
     <span class="muted" data-marks-count></span>

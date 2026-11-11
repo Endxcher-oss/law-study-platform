@@ -8,7 +8,8 @@
   var doc = root.document || null;
   var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
   var format = root.LawNoteFormat ? root.LawNoteFormat.create(linker) : null;
-  var store = root.LawMarkStore ? root.LawMarkStore.create(root.LawMarkStore.localAdapter(root)) : null;
+  var store = null;
+  var started = false;
   var editor = null;
   var win = null;
   var current = null;
@@ -597,18 +598,6 @@
     updateTools();
   }
 
-  function articleContext(el) {
-    return {
-      articleId: el.getAttribute('data-article-id') || '',
-      docId: el.getAttribute('data-doc-id') || '',
-      law: el.getAttribute('data-law') || '',
-      number: el.getAttribute('data-number') || '',
-      slug: el.getAttribute('data-slug') || '',
-      date: el.getAttribute('data-date') || '',
-      category: el.getAttribute('data-category') || '',
-    };
-  }
-
   // ---------- 条文页 ----------
 
   function selectionInfo(el) {
@@ -658,7 +647,7 @@
   }
 
   function refreshArticle(el) {
-    var ctx = articleContext(el);
+    var ctx = root.LawArticleContext.read(el);
     applyHighlights(el, store.byArticle(ctx.articleId));
   }
 
@@ -670,7 +659,7 @@
     var el = articleEl;
     var hit = pendingSelection;
     if (!el || !hit) return;
-    var ctx = articleContext(el);
+    var ctx = root.LawArticleContext.read(el);
     var mark = {
       id: uid(),
       articleId: ctx.articleId, docId: ctx.docId, law: ctx.law, number: ctx.number,
@@ -830,10 +819,11 @@
     if (win && !win.hidden) applyLayout();
   }
 
-  function boot() {
-    if (!doc) return;
+  function start() {
+    if (started) return;
     if (!store && root.LawMarkStore) store = root.LawMarkStore.create(root.LawMarkStore.localAdapter(root));
     if (!store) return;
+    started = true;
     store.prune();
     doc.addEventListener('selectionchange', updateTools);
     initArticle();
@@ -852,11 +842,28 @@
       if (doc.visibilityState === 'hidden' && win && !win.hidden) saveCurrent();
     });
     doc.addEventListener('click', outsideCiteClick);
-    root.addEventListener('dsh:rendered', function () {
-      initArticle();
-      initMarksPage();
-    });
     store.subscribe(refreshPage);
+  }
+
+  function mountMarks() {
+    if (!root.LawArticleContext) return false;
+    return root.LawArticleContext.mount({
+      selectors: ['#article-text', '[data-marks-page]'],
+      start: start,
+    });
+  }
+
+  function boot() {
+    if (!doc) return;
+    mountMarks();
+    root.addEventListener('dsh:rendered', function () {
+      if (started) {
+        initArticle();
+        initMarksPage();
+      } else {
+        mountMarks();
+      }
+    });
   }
 
   var api = {

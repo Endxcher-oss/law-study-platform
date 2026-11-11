@@ -207,16 +207,18 @@
 
   var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
   var state = { selected: [], sort: 'count' };
+  var started = false;
 
   function metaOf(block) {
+    var ctx = root.LawArticleContext.read(block);
     return {
-      id: block.getAttribute('data-article-id') || '',
-      docId: block.getAttribute('data-doc-id') || '',
-      law: block.getAttribute('data-law') || '',
-      number: block.getAttribute('data-number') || '',
-      slug: block.getAttribute('data-slug') || '',
-      date: block.getAttribute('data-date') || '',
-      category: block.getAttribute('data-category') || '',
+      id: ctx.articleId,
+      docId: ctx.docId,
+      law: ctx.law,
+      number: ctx.number,
+      slug: ctx.slug,
+      date: ctx.date,
+      category: ctx.category,
     };
   }
 
@@ -361,7 +363,7 @@
     renderTagsPage();
   }
 
-  document.addEventListener('click', function (e) {
+  function onDocumentClick(e) {
     var chip = e.target.closest('.user-tag');
     if (chip) {
       var block = chip.closest('#user-tags');
@@ -418,9 +420,9 @@
       state.selected = [];
       renderTagsPage();
     }
-  });
+  }
 
-  document.addEventListener('keydown', function (e) {
+  function onDocumentKeydown(e) {
     var input = e.target.closest && e.target.closest('.tag-input');
     if (!input) return;
     if (e.key === 'Enter') {
@@ -430,24 +432,51 @@
       e.preventDefault();
       cancelInput(input);
     }
-  });
+  }
 
-  document.addEventListener('focusout', function (e) {
+  function onDocumentFocusout(e) {
     var input = e.target.closest && e.target.closest('.tag-input');
     if (input) setTimeout(function () { if (document.contains(input)) commitInput(input); }, 120);
-  });
+  }
 
-  document.addEventListener('change', function (e) {
+  function onDocumentChange(e) {
     if (e.target.matches && e.target.matches('[data-tag-sort]')) {
       state.sort = e.target.value;
       renderTagsPage();
     }
-  });
-
-  if (typeof root.addEventListener === 'function') {
-    root.addEventListener('dsh:rendered', mount);
-    root.addEventListener('storage', function (e) { if (e.key === KEY) mount(); });
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
-  else mount();
+
+  function start() {
+    if (started) return;
+    started = true;
+    document.addEventListener('click', onDocumentClick);
+    document.addEventListener('keydown', onDocumentKeydown);
+    document.addEventListener('focusout', onDocumentFocusout);
+    document.addEventListener('change', onDocumentChange);
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('storage', function (e) { if (e.key === KEY) mount(); });
+    }
+    mount();
+  }
+
+  function mountTags() {
+    if (!root.LawArticleContext) return false;
+    return root.LawArticleContext.mount({
+      selectors: ['#user-tags', '[data-tags-page]'],
+      start: start,
+    });
+  }
+
+  function boot() {
+    mountTags();
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('dsh:rendered', function () {
+        if (started) mount();
+        else mountTags();
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
 })();
