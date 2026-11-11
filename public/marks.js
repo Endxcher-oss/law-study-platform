@@ -4,14 +4,13 @@
   'use strict';
 
   var root = typeof window !== 'undefined' ? window : globalThis;
-  var WIN_KEY = 'law-study-platform.mark-window.v1';
   var doc = root.document || null;
   var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
   var format = root.LawNoteFormat ? root.LawNoteFormat.create(linker) : null;
   var store = null;
   var started = false;
   var editor = null;
-  var win = null;
+  var shell = null;
   var current = null;
   var saveTimer = null;
   var picker = null;
@@ -31,18 +30,6 @@
     return 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   }
 
-  function layoutOf(opts) {
-    var coarse = !!(opts && opts.coarse);
-    var width = opts && typeof opts.width === 'number' ? opts.width : Infinity;
-    return coarse || width <= 760 ? 'fullscreen' : 'floating';
-  }
-
-  function currentLayout() {
-    var coarse = !!(root.matchMedia && root.matchMedia('(pointer: coarse)').matches);
-    var width = typeof root.innerWidth === 'number' ? root.innerWidth : Infinity;
-    return layoutOf({ coarse: coarse, width: width });
-  }
-
   // ---------- 定位 ----------
 
   function applyHighlights(el, marks) {
@@ -56,25 +43,6 @@
   }
 
   // ---------- 编辑窗口 ----------
-
-  function geometry() {
-    if (currentLayout() === 'fullscreen') return null;
-    try {
-      var raw = root.localStorage && root.localStorage.getItem(WIN_KEY);
-      var g = raw ? JSON.parse(raw) : null;
-      if (g && typeof g.width === 'number') return g;
-    } catch (err) { /* ignore */ }
-    return null;
-  }
-
-  function saveGeometry() {
-    if (!win || currentLayout() === 'fullscreen') return;
-    try {
-      root.localStorage.setItem(WIN_KEY, JSON.stringify({
-        left: win.offsetLeft, top: win.offsetTop, width: win.offsetWidth, height: win.offsetHeight,
-      }));
-    } catch (err) { /* ignore */ }
-  }
 
   function ensurePicker() {
     if (picker && picker.isConnected) return picker;
@@ -108,21 +76,22 @@
     if (picker) picker.hidden = true;
   }
 
-  function ensureWindow() {
-    if (win && win.isConnected) return;
-    win = null;
-    win = doc.createElement('div');
-    win.className = 'mark-window';
-    win.hidden = true;
-    win.setAttribute('role', 'dialog');
-    win.setAttribute('aria-label', '条文标注');
-    win.setAttribute('aria-modal', 'false');
-    win.innerHTML = [
-      '<div class="mark-win-head" data-mark-drag>',
-      '<span class="mark-win-title">标注</span>',
-      '<span class="mark-win-hint">拖动标题栏移动 · 右下角缩放</span>',
-      '<button type="button" class="mark-close" aria-label="关闭">×</button>',
-      '</div>',
+  function ensureShell() {
+    if (shell) {
+      if (shell.mountPoint && shell.mountPoint.isConnected) return;
+      var node = shell.mountPoint && shell.mountPoint.parentNode;
+      if (node) {
+        doc.body.appendChild(node);
+        return;
+      }
+    }
+    shell = root.LawEditorShell.create({ onClose: onEditorClose });
+    buildEditor();
+  }
+
+  function buildEditor() {
+    var mount = shell.mountPoint;
+    mount.innerHTML = [
       '<div class="mark-toolbar" role="toolbar" aria-label="排版工具">',
       '<button type="button" class="mark-tool" data-cmd="bold" title="粗体">B</button>',
       '<button type="button" class="mark-tool" data-cmd="italic" title="斜体"><i>I</i></button>',
@@ -150,20 +119,11 @@
       '<div class="mark-win-foot"><span class="mark-status" data-mark-status></span>',
       '<button type="button" class="mark-delete" data-mark-delete>删除标注</button></div>',
     ].join('');
-    doc.body.appendChild(win);
-    editor = win.querySelector('.mark-editor');
+    editor = mount.querySelector('.mark-editor');
     if (root.LawCitationPicker) {
       citePicker = root.LawCitationPicker.create({ search: searchCite, onChange: renderPicker });
     }
-
-    win.addEventListener('focusin', function () { win.classList.add('is-focused'); });
-    win.addEventListener('focusout', function () {
-      root.setTimeout(function () {
-        if (win && !win.contains(doc.activeElement)) win.classList.remove('is-focused');
-      }, 0);
-    });
-    win.querySelector('.mark-close').addEventListener('click', closeEditor);
-    win.querySelector('[data-mark-delete]').addEventListener('click', deleteCurrent);
+    mount.querySelector('[data-mark-delete]').addEventListener('click', deleteCurrent);
     editor.addEventListener('input', function () {
       if (editorComposing) return;
       scheduleSave();
@@ -176,20 +136,7 @@
     });
     editor.addEventListener('keyup', updateTools);
     editor.addEventListener('mouseup', updateTools);
-    editor.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') { e.preventDefault(); closeEditor(); }
-    });
-    win.addEventListener('keydown', function (e) {
-      if (e.key !== 'Tab' || !win.classList.contains('is-compact')) return;
-      var items = win.querySelectorAll('button, [contenteditable="true"]');
-      if (!items.length) return;
-      var first = items[0];
-      var last = items[items.length - 1];
-      if (e.shiftKey && doc.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && doc.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
-
-    win.querySelectorAll('.mark-tool').forEach(function (btn) {
+    mount.querySelectorAll('.mark-tool').forEach(function (btn) {
       btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
       btn.addEventListener('click', function (e) {
         e.preventDefault();
@@ -198,8 +145,7 @@
         runCommand(cmd);
       });
     });
-
-    var citeBtn = win.querySelector('.mark-tool[data-cmd="cite"]');
+    var citeBtn = mount.querySelector('.mark-tool[data-cmd="cite"]');
     if (citeSource()) {
       citeBtn.addEventListener('click', function (e) {
         e.preventDefault();
@@ -208,13 +154,11 @@
     } else {
       citeBtn.hidden = true;
     }
-
-    win.querySelector('.mark-cite-close').addEventListener('click', function (e) {
+    mount.querySelector('.mark-cite-close').addEventListener('click', function (e) {
       e.preventDefault();
       closeCite(true);
     });
-
-    var citeInput = win.querySelector('.mark-cite-input');
+    var citeInput = mount.querySelector('.mark-cite-input');
     citeInput.addEventListener('input', function () {
       var q = citeInput.value.trim();
       if (citeTimer) { root.clearTimeout(citeTimer); citeTimer = null; }
@@ -227,13 +171,12 @@
       else if (e.key === 'Enter') { e.preventDefault(); var item = citePicker.current(); if (item) insertCite(item); }
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeCite(true); }
     });
-    win.querySelector('.mark-cite-list').addEventListener('click', function (e) {
+    mount.querySelector('.mark-cite-list').addEventListener('click', function (e) {
       var li = e.target.closest('.mark-cite-item');
       if (!li) return;
       var item = citePicker.items()[Number(li.getAttribute('data-index'))];
       if (item) insertCite(item);
     });
-
     editor.addEventListener('click', function (e) {
       var link = e.target.closest('a.cite');
       if (!link) return;
@@ -241,31 +184,14 @@
       e.preventDefault();
       followCite(link.getAttribute('href'));
     });
+  }
 
-    var head = win.querySelector('[data-mark-drag]');
-    head.addEventListener('pointerdown', function (e) {
-      if (win.classList.contains('is-compact')) return;
-      if (e.target.closest('button')) return;
-      var startX = e.clientX;
-      var startY = e.clientY;
-      var left = win.offsetLeft;
-      var top = win.offsetTop;
-      function move(ev) {
-        win.style.left = Math.max(0, Math.min(root.innerWidth - 80, left + ev.clientX - startX)) + 'px';
-        win.style.top = Math.max(0, Math.min(root.innerHeight - 40, top + ev.clientY - startY)) + 'px';
-      }
-      function up() {
-        doc.removeEventListener('pointermove', move);
-        doc.removeEventListener('pointerup', up);
-        saveGeometry();
-      }
-      doc.addEventListener('pointermove', move);
-      doc.addEventListener('pointerup', up);
-    });
-
-    if (root.ResizeObserver) {
-      new root.ResizeObserver(function () { if (win && !win.hidden) saveGeometry(); }).observe(win);
-    }
+  function onEditorClose() {
+    saveCurrent();
+    closeCite(false);
+    citeRange = null;
+    current = null;
+    refreshPage();
   }
 
   function runCommand(name) {
@@ -340,7 +266,8 @@
   }
 
   function updateTools() {
-    if (!win || win.hidden || !editor) return;
+    var mount = shell && shell.mountPoint;
+    if (!current || !mount || !editor) return;
     var sel = root.getSelection && root.getSelection();
     var node = sel && sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
     var host = node && node.nodeType === 3 ? node.parentNode : node;
@@ -348,7 +275,7 @@
     var flags = inside ? toolFlags(host, function (cmd) {
       try { return doc.queryCommandState(cmd); } catch (err) { return false; }
     }) : {};
-    win.querySelectorAll('.mark-tool').forEach(function (btn) {
+    mount.querySelectorAll('.mark-tool').forEach(function (btn) {
       var active = !!flags[btn.getAttribute('data-cmd')];
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -362,7 +289,8 @@
   }
 
   function setStatus(text) {
-    var node = win && win.querySelector('[data-mark-status]');
+    var mount = shell && shell.mountPoint;
+    var node = mount && mount.querySelector('[data-mark-status]');
     if (node) node.textContent = text;
   }
 
@@ -384,63 +312,22 @@
 
   function deleteCurrent() {
     if (saveTimer) { root.clearTimeout(saveTimer); saveTimer = null; }
-    if (!current) { if (win) win.hidden = true; lockScroll(false); return; }
+    if (!current) { if (shell) shell.close(); return; }
     if (current.mark.id) store.remove(current.mark.id);
     current = null;
-    if (win) { win.hidden = true; win.classList.remove('is-focused'); }
-    lockScroll(false);
-  }
-
-  function closeEditor() {
-    saveCurrent();
     closeCite(false);
-    citeRange = null;
-    if (win) win.hidden = true;
-    current = null;
-    lockScroll(false);
-    refreshPage();
-  }
-
-  function lockScroll(lock) {
-    if (!doc) return;
-    doc.documentElement.classList.toggle('is-mark-locked', !!lock);
-  }
-
-  function applyLayout() {
-    if (!win) return;
-    var compact = currentLayout() === 'fullscreen';
-    win.classList.toggle('is-compact', compact);
-    win.setAttribute('aria-modal', compact ? 'true' : 'false');
-    var hint = win.querySelector('.mark-win-hint');
-    if (hint) hint.textContent = compact ? '关闭即保存' : '拖动标题栏移动 · 右下角缩放';
-    if (compact) {
-      win.style.left = '';
-      win.style.top = '';
-      win.style.width = '';
-      win.style.height = '';
-      lockScroll(true);
-      return;
-    }
-    var rect = (current && current.rect) || { left: 16, right: 16, top: 90, bottom: 90 };
-    var g = geometry();
-    win.style.left = Math.max(8, Math.min(root.innerWidth - 320, (g ? g.left : rect.left))) + 'px';
-    win.style.top = Math.max(8, Math.min(root.innerHeight - 240, (g ? g.top : rect.bottom + 10))) + 'px';
-    win.style.width = (g ? g.width : 380) + 'px';
-    win.style.height = (g ? g.height : 280) + 'px';
-    lockScroll(false);
+    if (shell) shell.close();
   }
 
   function openEditor(mark, rect) {
     if (current) saveCurrent();
-    ensureWindow();
-    current = { mark: mark, rect: rect };
+    ensureShell();
+    current = { mark: mark };
     editor.innerHTML = mark.body ? format.mdToHtml(mark.body) : '';
     setStatus('自动保存');
     hidePicker();
     closeCite(false);
-    applyLayout();
-    win.hidden = false;
-    win.classList.add('is-focused');
+    shell.open({ rect: rect });
     editor.focus();
     updateTools();
   }
@@ -463,7 +350,8 @@
   }
 
   function citePanel() {
-    return win ? win.querySelector('.mark-cite') : null;
+    var mount = shell && shell.mountPoint;
+    return mount ? mount.querySelector('.mark-cite') : null;
   }
 
   function searchCite(q) {
@@ -504,7 +392,8 @@
   }
 
   function markCiteActive(active) {
-    var btn = win && win.querySelector('.mark-tool[data-cmd="cite"]');
+    var mount = shell && shell.mountPoint;
+    var btn = mount && mount.querySelector('.mark-tool[data-cmd="cite"]');
     if (btn) btn.classList.toggle('is-active', !!active);
   }
 
@@ -551,7 +440,7 @@
       try { opened.opener = null; } catch (err) { /* 同源限制，忽略 */ }
       return;
     }
-    closeEditor();
+    if (shell) shell.close();
     if (href.charAt(0) === '#') root.location.hash = href;
     else root.location.assign(href);
   }
@@ -655,7 +544,7 @@
   }
 
   function initArticle() {
-    if (win && !win.hidden) closeEditor();
+    if (shell && current) shell.close();
     if (selectionUpdate) {
       selectionUpdate();
       selectionUpdate = null;
@@ -711,7 +600,7 @@
 
     btn.addEventListener('click', function (e) {
       e.preventDefault();
-      if (currentLayout() !== 'fullscreen') read();
+      if (!pendingSelection) read();
       if (!pendingSelection) return;
       createMarkFromSelection();
     });
@@ -784,20 +673,6 @@
     renderMarksPage();
   }
 
-  function syncViewport() {
-    if (!doc) return;
-    var vv = root.visualViewport;
-    var height = vv ? vv.height : root.innerHeight || 0;
-    var top = vv ? vv.offsetTop : 0;
-    doc.documentElement.style.setProperty('--mark-vh', Math.round(height) + 'px');
-    doc.documentElement.style.setProperty('--mark-vt', Math.round(top) + 'px');
-  }
-
-  function onViewportChange() {
-    syncViewport();
-    if (win && !win.hidden) applyLayout();
-  }
-
   function start() {
     if (started) return;
     if (!store && root.LawMarkStore) store = root.LawMarkStore.create(root.LawMarkStore.localAdapter(root));
@@ -807,19 +682,6 @@
     doc.addEventListener('selectionchange', updateTools);
     initArticle();
     initMarksPage();
-    syncViewport();
-    root.addEventListener('resize', onViewportChange);
-    root.addEventListener('orientationchange', onViewportChange);
-    if (root.visualViewport) {
-      root.visualViewport.addEventListener('resize', onViewportChange);
-      root.visualViewport.addEventListener('scroll', onViewportChange);
-    }
-    root.addEventListener('pagehide', function () {
-      if (win && !win.hidden) saveCurrent();
-    });
-    doc.addEventListener('visibilitychange', function () {
-      if (doc.visibilityState === 'hidden' && win && !win.hidden) saveCurrent();
-    });
     doc.addEventListener('click', outsideCiteClick);
     store.subscribe(refreshPage);
   }
@@ -847,7 +709,6 @@
 
   var api = {
     toolFlags: toolFlags,
-    layoutOf: layoutOf,
     toggleTarget: toggleTarget,
     uid: uid,
   };

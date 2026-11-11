@@ -277,6 +277,7 @@ function main() {
   const noteFormat = fs.readFileSync(path.join(ROOT, 'public', 'note-format.js'), 'utf8');
   const highlightPlan = fs.readFileSync(path.join(ROOT, 'public', 'highlight-plan.js'), 'utf8');
   const citationPicker = fs.readFileSync(path.join(ROOT, 'public', 'citation-picker.js'), 'utf8');
+  const editorShell = fs.readFileSync(path.join(ROOT, 'public', 'editor-shell.js'), 'utf8');
   const marks = fs.readFileSync(path.join(ROOT, 'public', 'marks.js'), 'utf8');
   const graph = fs.readFileSync(path.join(ROOT, 'public', 'graph.js'), 'utf8');
   const bundle = buildBundle('public/portable-app');
@@ -321,6 +322,9 @@ ${highlightPlan.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
 ${citationPicker.replace(/<\/script/gi, '<\\/script')}
+</script>
+<script>
+${editorShell.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
 ${marks.replace(/<\/script/gi, '<\\/script')}

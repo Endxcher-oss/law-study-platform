@@ -764,6 +764,7 @@ button.chip.user-tag:hover { border-color: var(--accent-soft); color: var(--acce
 }
 .mark-window[hidden] { display: none; }
 .mark-window.is-focused { box-shadow: 0 0 0 2px var(--accent), 0 14px 40px rgba(0, 0, 0, .22); }
+.mark-win-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .mark-win-head { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; }
 .mark-win-title { font-size: 13px; font-weight: 600; }
 .mark-win-hint { flex: 1; color: var(--ink-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
