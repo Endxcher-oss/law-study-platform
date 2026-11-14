@@ -25,6 +25,7 @@
 - **BM25 基线**：现有 `server/search.js` 对同一查询的条文结果；
 - **语义**：索引 top 10，不加 BM25；
 - **混合**：BM25 top 50 与语义 top 50 按 RRF（k=60）融合后的 top 10。
+- **相似度下限**：语义候选保留的最低余弦分数，当前 0.55；低于下限的候选不进入融合。
 
 ## 4. 验收项
 
@@ -36,7 +37,7 @@
 | A2 | 全量索引 | `npm run build:semantic` | `meta.count = 31311`、`dim = 512`、`order = article-id-asc`；`db/semantic/meta.json` 字段齐全 |
 | A3 | 索引与数据一致 | 用 `db/` 重算 `corpusHash` 与 meta 比对 | 完全一致；全部 scale > 0 且有限 |
 | A4 | 截断比例 | 读 `meta.truncated` | `truncated / count ≤ 0.02` |
-| A5 | 指标脚本 | `npm run verify:semantic` | 退出码 0；报告写入 `db/reports/semantic.json`，含 BM25 / 语义 / 混合三组指标 |
+| A5 | 指标脚本 | `npm run verify:semantic` | 退出码 0；报告写入 `db/reports/semantic.json`，含 BM25 / 语义 / 混合 / 下限四组指标 |
 
 ### B. 检索质量（50 条评测集）
 
@@ -48,6 +49,7 @@
 | B4 | 混合 Recall@10 绝对值 | ≥ 0.70 |
 | B5 | 混合 MRR | ≥ BM25 MRR |
 | B6 | 稳定性 | 同一查询连续 3 次，top 10 顺序完全一致 |
+| B7 | 相似度下限 | `npm test` 的 `test/semantic-floor.test.js`：评测集语义 R@10 保持 1.000；抢劫 / 抢夺 / 违约金 hard-negative 场景通过 |
 
 复算要求：verifier 在 `/tmp` 写一次性脚本，直接读 `db/semantic/index.bin`、评测集与 `server/db.js`，用项目里的 embedder 重新编码查询并复算 B1–B5，与 `verify:semantic` 报告相差不得超过 0.01；不得直接采信 builder 的报告。
 
@@ -78,8 +80,9 @@
 | E1 | 单元与端到端测试 | `npm test` | 全部通过；新增测试数记入文档 |
 | E2 | 数据校验 | `npm run verify` | 0 错误 |
 | E3 | 服务端未受影响 | 启动 `npm start`，访问 `/search` 与 `/api/search` | 与改动前一致，无语义副作用 |
-| E4 | 轻量导出仍可用 | `PORTABLE_LITE=1 npm run export:portable` | 成功，产物不含语义资源，现有单文件测试通过 |
-| E5 | 文档一致 | `npm test` 中的 docs 测试 | README 文档索引与各文档链接可达 |
+| E4 | 下限回退 | `npm test` 的 `test/hybrid.test.js`，或浏览器复验 | 语义全低于下限时保留 BM25 并显示提示；BM25 为 0 时只显示“没有命中结果”与“语义无足够相近结果”，不显示混合标记 |
+| E5 | 轻量导出仍可用 | `PORTABLE_LITE=1 npm run export:portable` | 成功，产物不含语义资源，现有单文件测试通过 |
+| E6 | 文档一致 | `npm test` 中的 docs 测试 | README 文档索引与各文档链接可达 |
 
 ### F. 交付物与许可
 
@@ -91,7 +94,7 @@
 
 ## 5. 判定
 
-- A1–A5、B1–B6、C1–C5、D1–D5、E1–E5、F1–F3 全部通过 → **通过**；
+- A1–A5、B1–B7、C1–C5、D1–D5、E1–E6、F1–F3 全部通过 → **通过**；
 - 任一不通过 → **不通过**；性能类未达标但功能正确时，verifier 仍判不通过，附实测数字供 builder 优化；
 - 阈值不得由 builder 或 verifier 自行修改；确需调整时回到方案文档，由提出方书面说明理由。
 

@@ -1,0 +1,107 @@
+{
+  "minScore": 0.55,
+  "cases": [
+    {
+      "id": "robbery",
+      "query": "抢劫",
+      "relevant": [
+        "sfjs-dc298594d6-0001",
+        "sfjs-dc298594d6-0002",
+        "sfjs-dc298594d6-0003",
+        "sfjs-dc298594d6-0004",
+        "sfjs-dc298594d6-0005",
+        "sfjs-dc298594d6-0006",
+        "criminal-law-0127",
+        "criminal-law-0263",
+        "criminal-law-0267",
+        "criminal-law-0269",
+        "criminal-law-0289",
+        "law-6012917805-0065",
+        "sfjs-96892cd009-0006"
+      ],
+      "irrelevant": [
+        "sfjs-96892cd009-0001",
+        "sfjs-96892cd009-0002",
+        "sfjs-96892cd009-0003",
+        "sfjs-96892cd009-0004",
+        "sfjs-96892cd009-0005",
+        "sfjs-96892cd009-0007",
+        "criminal-law-0121",
+        "criminal-law-0122",
+        "criminal-law-0242",
+        "criminal-law-0268",
+        "criminal-law-0273",
+        "criminal-law-0316",
+        "criminal-law-0329",
+        "criminal-law-0372",
+        "criminal-law-0431",
+        "criminal-law-0438",
+        "law-06967a2de9-0032",
+        "law-1136583e78-0072",
+        "law-1af1abe0c0-0052",
+        "law-1b46c86e99-0057",
+        "law-3b0d2f905f-0075",
+        "law-571c241ce0-0012",
+        "law-6012917805-0054",
+        "law-6012917805-0064",
+        "law-62dadf2361-0014",
+        "law-8cb93801bb-0018",
+        "law-8cb93801bb-0021",
+        "law-8eb7e663aa-0178",
+        "law-be2d352d0c-0016",
+        "law-be2d352d0c-0036",
+        "law-d371151d30-0073",
+        "law-dfa0cf7aeb-0027",
+        "peoples-police-law-0010",
+        "public-security-administration-punishments-law-0058"
+      ],
+      "minRelevant": 10,
+      "maxIrrelevant": 3,
+      "expectPresent": [
+        "criminal-law-0267",
+        "criminal-law-0289"
+      ]
+    },
+    {
+      "id": "snatch",
+      "query": "抢夺",
+      "relevant": [
+        "sfjs-96892cd009-0002",
+        "sfjs-96892cd009-0003",
+        "sfjs-96892cd009-0004",
+        "sfjs-96892cd009-0005",
+        "sfjs-96892cd009-0006",
+        "criminal-law-0267"
+      ],
+      "irrelevant": [
+        "law-1af1abe0c0-0052",
+        "law-6012917805-0064",
+        "law-8eb7e663aa-0178",
+        "law-be2d352d0c-0016"
+      ],
+      "minRelevant": 6,
+      "maxIrrelevant": 0,
+      "expectPresent": [
+        "sfjs-96892cd009-0002",
+        "sfjs-96892cd009-0003",
+        "sfjs-96892cd009-0004",
+        "sfjs-96892cd009-0005",
+        "sfjs-96892cd009-0006",
+        "criminal-law-0267"
+      ]
+    },
+    {
+      "id": "penalty-criminal",
+      "query": "违约金",
+      "scope": "criminal",
+      "maxCount": 0
+    },
+    {
+      "id": "penalty-interpretation",
+      "query": "违约金",
+      "scope": "interpretation",
+      "minCount": 6,
+      "scopeOnly": true
+    }
+  ]
+}

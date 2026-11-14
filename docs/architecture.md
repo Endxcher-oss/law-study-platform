@@ -71,9 +71,10 @@ law-study-platform/
 │       ├── runtime.js        #     init(payload) / search(query) / fuse
 │       ├── ort-loader.js     #     ORT Web 会话，wasmBinary 注入、单线程
 │       ├── tokenizer.js      #     包装 scripts/lib/bert-tokenizer.js
-│       ├── index.js          #     LSI1 解析、int8 点积、topK
+│       ├── index.js          #     LSI1 解析、int8 点积、topK（可按 allowed 掩码收窄）
+│       ├── config.js         #     相似度下限与低于下限的过滤
 │       └── fusion.js         #     RRF k=60
-└── test/                     # node:test 测试（183 项）
+└── test/                     # node:test 测试（197 项）
     ├── refs.test.js          #   引用抽取引擎
     ├── db.test.js            #   数据库结构与不变式
     ├── search.test.js        #   检索、排序、分页、高亮
@@ -90,6 +91,8 @@ law-study-platform/
     ├── tags.test.js             #   条目标签：命名、去重、交集与排序
     ├── tokenizer.test.js        #   BERT 分词器与 golden fixture 对齐
     ├── semantic.test.js         #   语义索引格式、RRF 与评测口径
+    ├── semantic-floor.test.js   #   相似度下限：评测集与 hard-negative 场景
+    ├── hybrid.test.js           #   混合检索：语义召回服从分类 / 单部法律 / 注解筛选
     └── docs.test.js             #   文档一致性：README/docs 的链接与锚点可达
 ```
 

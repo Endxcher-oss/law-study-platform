@@ -86,6 +86,11 @@ test('topK 在合成索引上返回稳定顺序', () => {
     const query = Float32Array.from([1, 0, 0, 0]);
     assert.deepEqual(topK(query, index, 2).map((row) => row.index), [0, 2]);
     assert.deepEqual(topK(query, index, 2).map((row) => Math.round(row.score)), [10, 5]);
+
+    const allowed = Uint8Array.from([0, 1, 0, 1]);
+    assert.deepEqual(topK(query, index, 2, { allowed }).map((row) => row.index), [1, 3], '只能返回允许的行');
+    assert.deepEqual(topK(query, index, 2, { allowed: new Uint8Array(count) }), [], '没有允许行时返回空');
+    assert.throws(() => topK(query, index, 2, { allowed: new Uint8Array(1) }), /长度/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

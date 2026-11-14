@@ -1,5 +1,5 @@
 /**
- * 浏览器侧语义索引：解析 LSI1 格式、int8 点积与 top-k。
+ * 浏览器侧语义索引：解析 LSI1 格式、int8 点积与 top-k；allowed 掩码把召回收窄到检索页筛过的条文。
  * 文件格式与量化口径见 docs/architecture.md。
  */
 
@@ -25,11 +25,14 @@ export function parseIndex(buffer) {
   return { count, dim, scales, vectors };
 }
 
-export function topK(query, index, k = 50) {
+export function topK(query, index, k = 50, options = {}) {
   const { count, dim, scales, vectors } = index;
+  const allowed = options.allowed || null;
+  if (allowed && allowed.length !== count) throw new Error('语义索引 allowed 掩码长度不一致');
   const limit = Math.min(k, count);
   const heap = [];
   for (let row = 0; row < count; row += 1) {
+    if (allowed && !allowed[row]) continue;
     let dot = 0;
     const offset = row * dim;
     for (let d = 0; d < dim; d += 1) dot += query[d] * vectors[offset + d];

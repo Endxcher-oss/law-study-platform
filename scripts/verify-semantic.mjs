@@ -23,6 +23,7 @@ import {
 } from './lib/semantic-common.js';
 import { fuse } from '../public/semantic/fusion.js';
 import { topK } from '../public/semantic/index.js';
+import { aboveFloor, SEMANTIC_MIN_SCORE } from '../public/semantic/config.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MODEL_DIR = path.join(ROOT, 'data', 'models', 'bge-small-zh-v1.5');
@@ -172,25 +173,35 @@ async function main() {
     const begin = performance.now();
     const vector = await embedder.encodeOne(item.query, { instruction: meta.queryInstruction || '' });
     const afterEncode = performance.now();
-    const order = semanticTop(index, vector, 50);
+    const rows = topK(vector, index, 50);
+    const order = rows.map((row) => row.index);
+    const flooredOrder = aboveFloor(rows).map((row) => row.index);
     const afterScan = performance.now();
     encodeTimes.push(afterEncode - begin);
     endToEndTimes.push(afterScan - begin);
-    encodings.push({ vector, order });
+    encodings.push({ vector, order, flooredOrder });
   }
 
   const semanticRows = [];
   const mixedRows = [];
+  const floorSemanticRows = [];
+  const floorMixedRows = [];
   const perQuery = [];
   for (let i = 0; i < queries.length; i += 1) {
     const item = queries[i];
     const semanticIds = encodings[i].order.map((row) => ids[row]);
+    const flooredIds = encodings[i].flooredOrder.map((row) => ids[row]);
     const mixed = fuse(bm25TopIds[i], semanticIds, { k: 60 }).order;
+    const mixedFloored = fuse(bm25TopIds[i], flooredIds, { k: 60 }).order;
     const semanticMetrics = evaluate(semanticIds, item.expected);
     const mixedMetrics = evaluate(mixed, item.expected);
+    const floorSemanticMetrics = evaluate(flooredIds, item.expected);
+    const floorMixedMetrics = evaluate(mixedFloored, item.expected);
     const bm25Metrics = bm25Rows[i];
     semanticRows.push(semanticMetrics);
     mixedRows.push(mixedMetrics);
+    floorSemanticRows.push(floorSemanticMetrics);
+    floorMixedRows.push(floorMixedMetrics);
     perQuery.push({
       id: item.id,
       query: item.query,
@@ -198,15 +209,21 @@ async function main() {
       bm25Top10: bm25TopIds[i].slice(0, 10),
       semanticTop10: semanticIds.slice(0, 10),
       mixedTop10: mixed.slice(0, 10),
+      floorSemanticTop10: flooredIds.slice(0, 10),
+      floorMixedTop10: mixedFloored.slice(0, 10),
       bm25: bm25Metrics,
       semantic: semanticMetrics,
       mixed: mixedMetrics,
+      floorSemantic: floorSemanticMetrics,
+      floorMixed: floorMixedMetrics,
     });
   }
 
   const bm25Metrics = summarize(bm25Rows);
   const semanticMetrics = summarize(semanticRows);
   const mixedMetrics = summarize(mixedRows);
+  const floorSemanticMetrics = summarize(floorSemanticRows);
+  const floorMixedMetrics = summarize(floorMixedRows);
 
   const stability = [];
   for (const i of [0, 12, 30]) {
@@ -242,6 +259,11 @@ async function main() {
     bm25: bm25Metrics,
     semantic: semanticMetrics,
     mixed: mixedMetrics,
+    floor: {
+      minScore: SEMANTIC_MIN_SCORE,
+      semantic: floorSemanticMetrics,
+      mixed: floorMixedMetrics,
+    },
     deltas: {
       mixedRecall10OverBm25: mixedMetrics.recall10 - bm25Metrics.recall10,
       mixedMrrOverBm25: mixedMetrics.mrr - bm25Metrics.mrr,
@@ -259,6 +281,8 @@ async function main() {
     mixedRecall10OverBm25: metrics.deltas.mixedRecall10OverBm25 >= THRESHOLDS.mixedRecall10OverBm25,
     mixedRecall10: mixedMetrics.recall10 >= THRESHOLDS.mixedRecall10,
     mixedMrr: mixedMetrics.mrr >= bm25Metrics.mrr,
+    floorSemanticRecall10: floorSemanticMetrics.recall10 >= semanticMetrics.recall10,
+    floorMixedRecall10: floorMixedMetrics.recall10 >= mixedMetrics.recall10,
     stability: stability.every((row) => row.stable),
     nodeEncodeP50: latency.encodeP50 <= THRESHOLDS.nodeEncodeP50,
     nodeEndToEndP50: latency.endToEndP50 <= THRESHOLDS.nodeEndToEndP50,
@@ -288,6 +312,7 @@ async function main() {
   console.log(`BM25    R@10=${bm25Metrics.recall10.toFixed(3)} MRR=${bm25Metrics.mrr.toFixed(3)}`);
   console.log(`语义    R@10=${semanticMetrics.recall10.toFixed(3)} MRR=${semanticMetrics.mrr.toFixed(3)}`);
   console.log(`混合    R@10=${mixedMetrics.recall10.toFixed(3)} MRR=${mixedMetrics.mrr.toFixed(3)}（相对 BM25 R@10 ${metrics.deltas.mixedRecall10OverBm25 >= 0 ? '+' : ''}${metrics.deltas.mixedRecall10OverBm25.toFixed(3)}）`);
+  console.log(`下限    ${SEMANTIC_MIN_SCORE} 语义 R@10=${floorSemanticMetrics.recall10.toFixed(3)} MRR=${floorSemanticMetrics.mrr.toFixed(3)}；混合 R@10=${floorMixedMetrics.recall10.toFixed(3)} MRR=${floorMixedMetrics.mrr.toFixed(3)}`);
   console.log(`延迟    encode p50=${latency.encodeP50.toFixed(1)}ms p95=${latency.encodeP95.toFixed(1)}ms；端到端 p50=${latency.endToEndP50.toFixed(1)}ms p95=${latency.endToEndP95.toFixed(1)}ms`);
   console.log(`稳定性  ${stability.map((row) => `${row.id}:${row.stable ? 'OK' : 'FAIL'}`).join(' ')}`);
   if (instructionComparison) console.log(`无指令  语义 R@10=${instructionComparison.semantic.recall10.toFixed(3)} MRR=${instructionComparison.semantic.mrr.toFixed(3)}；混合 R@10=${instructionComparison.mixed.recall10.toFixed(3)} MRR=${instructionComparison.mixed.mrr.toFixed(3)}`);

@@ -10,7 +10,7 @@ npm run setup:models      # 首次：下载并校验 BGE-small-zh-v1.5（约 24 
 npm run build:semantic    # 编码 31,311 条条文 → db/semantic/（本机约 4 分钟）
 npm run build:runtime     # 打包浏览器语义运行时 → build/semantic.bundle.js
 npm start                 # http://127.0.0.1:3000
-npm test                  # 183 项测试
+npm test                  # 197 项测试
 npm run verify            # 数据完整性与引文可核性校验
 npm run verify:semantic   # 索引完整性 + 50 条检索评测 → db/reports/semantic.json
 npm run stats             # 生成数据统计报表
@@ -62,7 +62,7 @@ law-study-platform/
 ├── db/        构建产物：结构化数据库（只读，随时可重建）
 ├── server/    原生 http 服务端：路由、索引、检索、页面渲染、JSON API
 ├── public/    前端增强（style.css / app.js / article-context.js / article-link.js / marks-store.js / note-format.js / highlight-plan.js / citation-picker.js / editor-shell.js / mark-editor.js / tags.js / marks.js / graph.js / semantic/；禁用 JS 也能用）
-├── test/      node:test 测试（183 项）
+├── test/      node:test 测试（197 项）
 └── docs/      详细文档
 ```
 

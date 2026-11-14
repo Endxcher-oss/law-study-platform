@@ -8,7 +8,7 @@ import {
   esc, layout, categoryBadge, levelBadge, confBadge, crumbs, articleUrl, docUrl, caseUrl, gazetteUrl,
   classificationUrl, searchUrl, pagination, statCard, emptyState, articleCard, articleIdUrl, sectionTitle, docHitList,
 } from './html.js';
-import { search as runSearch, directHit, nameMatches, splitList } from './search.js';
+import { search as runSearch, directHit, nameMatches, splitList, matchesFilters } from './search.js';
 
 const SORTS = [
   ['relevance', '相关度'],
@@ -939,7 +939,9 @@ function hybridView(opts, base, hybrid) {
   const seen = new Set();
   for (const id of hybrid.order) {
     if (seen.has(id)) continue;
-    const item = byId.get(id) || (records.has(id) ? hybridItem(records.get(id)) : null);
+    const bm25Item = byId.get(id);
+    const record = records.get(id);
+    const item = bm25Item || (record && matchesFilters(record, opts) ? hybridItem(record) : null);
     if (!item) continue;
     items.push(item);
     seen.add(id);
@@ -948,7 +950,9 @@ function hybridView(opts, base, hybrid) {
     if (!seen.has(item.id)) items.push(item);
   }
   const start = (opts.page - 1) * opts.pageSize;
-  const total = Number.isFinite(hybrid.total) ? hybrid.total : Math.max(base.total, items.length);
+  const bm25All = new Set(base.items.map((item) => item.id));
+  const semanticOnly = items.reduce((count, item) => count + (bm25All.has(item.id) ? 0 : 1), 0);
+  const total = base.total + semanticOnly;
   return { ...base, page: opts.page, pageSize: opts.pageSize, total, items: items.slice(start, start + opts.pageSize) };
 }
 
@@ -956,7 +960,16 @@ function hybridNote(hybrid) {
   if (!hybrid) return '';
   if (hybrid.status === 'loading') return `<p class="semantic-note" role="status">正在准备离线语义检索（首次使用需要解压模型与索引）……</p>`;
   if (hybrid.status === 'failed') return `<p class="semantic-note is-failed">语义检索不可用，已回退为关键词检索。</p>`;
-  if (hybrid.status === 'ready') return `<p class="semantic-note is-ready">混合检索：BM25 + 语义（RRF）</p>`;
+  if (hybrid.status === 'ready') {
+    if (hybrid.semanticCount === 0) {
+      if (hybrid.semanticRawCount === 0) return '';
+      const bm25Total = hybrid.bm25?.total || 0;
+      return bm25Total > 0
+        ? `<p class="semantic-note is-empty">语义无足够相近结果，已按关键词结果展示。</p>`
+        : `<p class="semantic-note is-empty">语义无足够相近结果。</p>`;
+    }
+    return `<p class="semantic-note is-ready">混合检索：BM25 + 语义（RRF）</p>`;
+  }
   return '';
 }
 

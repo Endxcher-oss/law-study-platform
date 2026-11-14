@@ -1,5 +1,5 @@
 /**
- * 浏览器语义检索运行时入口：init(payload) / search(query, opts) / ready。
+ * 浏览器语义检索运行时入口：init(payload) / search(query, { topK, allowedIds }) / ready。
  * 懒加载、失败即降级，运行期不发起网络请求；细节见 docs/portable-file.md。
  */
 
@@ -7,6 +7,7 @@ import { createTokenizer } from './tokenizer.js';
 import { createSession, ort } from './ort-loader.js';
 import { parseIndex, topK } from './index.js';
 import { fuse } from './fusion.js';
+import { aboveFloor } from './config.js';
 
 export { fuse };
 
@@ -28,11 +29,14 @@ async function doInit(payload) {
   if (index.dim !== (meta.dim || index.dim)) throw new Error('语义索引维度与 meta 不一致');
   if (index.count !== ids.length) throw new Error(`语义索引条数 ${index.count} 与条文数 ${ids.length} 不一致`);
   const session = await createSession(new Uint8Array(payload.model), payload.wasm);
+  const rowById = new Map();
+  ids.forEach((id, row) => rowById.set(id, row));
   state = {
     session,
     tokenizer,
     index,
     ids,
+    rowById,
     instruction: meta.queryInstruction || '',
     maxLength: meta.maxTokens || 512,
     count: index.count,
@@ -90,13 +94,24 @@ async function embedQuery(text) {
   return vector;
 }
 
+function allowedMask(ids) {
+  const mask = new Uint8Array(state.index.count);
+  for (const id of ids) {
+    const row = state.rowById.get(id);
+    if (row !== undefined) mask[row] = 1;
+  }
+  return mask;
+}
+
 export async function search(query, options = {}) {
   if (!ready) throw failure || new Error('语义检索未初始化');
   const text = String(query || '').trim();
-  if (!text) return { ids: [], scores: [], ms: 0 };
+  if (!text) return { ids: [], scores: [], ms: 0, rawCount: 0 };
   const started = performance.now();
   const vector = await embedQuery(text);
-  const top = topK(vector, state.index, options.topK || 50);
-  const result = top.map((row) => state.ids[row.index]);
-  return { ids: result, scores: top.map((row) => row.score), ms: performance.now() - started };
+  const allowed = options.allowedIds == null ? null : allowedMask(options.allowedIds);
+  const top = topK(vector, state.index, options.topK || 50, { allowed });
+  const kept = aboveFloor(top);
+  const result = kept.map((row) => state.ids[row.index]);
+  return { ids: result, scores: kept.map((row) => row.score), ms: performance.now() - started, rawCount: top.length };
 }

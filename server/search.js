@@ -153,6 +153,27 @@ export function splitList(value) {
   return [...new Set(list.map((v) => v.trim()).filter((v) => v && v !== 'all'))];
 }
 
+export function matchesFilters(record, opts = {}) {
+  if (!record) return false;
+  const scopes = opts.scopes || (opts.scope ? splitList(opts.scope) : []);
+  if (scopes.length && !scopes.includes(record.division)) return false;
+  if (opts.docId && record.docId !== opts.docId) return false;
+  if (opts.onlyAnnotated && !record.hasAnnotation) return false;
+  return true;
+}
+
+export function filterRecordIds(records, opts = {}) {
+  if (!opts) return null;
+  const scopes = opts.scope ? splitList(opts.scope) : [];
+  if (!scopes.length && !opts.docId && !opts.onlyAnnotated) return null;
+  const filter = { ...opts, scopes };
+  const allowed = [];
+  for (const [id, record] of records) {
+    if (matchesFilters(record, filter)) allowed.push(id);
+  }
+  return allowed;
+}
+
 export function directHit(db, query) {
   const q = normalizeQuery(query);
   if (!q) return null;
@@ -264,8 +285,8 @@ export function search(db, opts = {}) {
   const scopes = gazetteOnly ? [] : splitList(scope);
 
   let pool = gazetteOnly ? db.corpus.filter((r) => r.kind === 'gazette') : db.corpus.filter((r) => r.kind !== 'gazette');
-  if (docId) pool = pool.filter((r) => r.docId === docId);
-  if (!gazetteOnly && onlyAnnotated) pool = pool.filter((r) => r.hasAnnotation);
+  const poolOpts = { docId, onlyAnnotated: !gazetteOnly && onlyAnnotated };
+  if (docId || poolOpts.onlyAnnotated) pool = pool.filter((r) => matchesFilters(r, poolOpts));
 
   const results = [];
   let scanned = 0;
@@ -342,7 +363,7 @@ export function search(db, opts = {}) {
   }
   const ms = Math.round((performance.now() - scanStart) * 10) / 10;
 
-  const filtered = scopes.length ? results.filter((r) => scopes.includes(r.rec.division)) : results;
+  const filtered = scopes.length ? results.filter((r) => matchesFilters(r.rec, { scopes })) : results;
 
   const cmp = {
     relevance: (a, b) => a.tier - b.tier || b.groups - a.groups || b.score - a.score || (CATEGORY_RANK[a.rec.category] ?? 9) - (CATEGORY_RANK[b.rec.category] ?? 9) || (b.rec.promulgationDate || '').localeCompare(a.rec.promulgationDate || ''),
@@ -385,7 +406,7 @@ export function search(db, opts = {}) {
           level,
         }));
 
-  return { query: raw, terms: terms.map((t) => t.term), total, page, pageSize, scanned, ms, items: pageItems, facets, docHits, sort, scope: scopes, docId, onlyAnnotated, gazetteOnly, ...(opts.returnIds ? { allIds: sorted.map((r) => r.rec.id) } : {}) };
+  return { query: raw, terms: terms.map((t) => t.term), total, page, pageSize, scanned, ms, items: pageItems, facets, docHits, sort, scope: scopes, docId, onlyAnnotated, gazetteOnly };
 }
 
 function buildSnippet(rec, terms, matched) {

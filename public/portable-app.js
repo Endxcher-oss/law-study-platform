@@ -3,7 +3,7 @@
  */
 
 import { Database } from '../server/db.js';
-import { search as runSearch, suggest } from '../server/search.js';
+import { search as runSearch, suggest, filterRecordIds } from '../server/search.js';
 import { searchQueryOptions } from '../server/pages.js';
 import { resolveRoute, renderRoute } from '../server/routes.js';
 
@@ -109,7 +109,7 @@ function ensureBm25(db, hash, query) {
   if (cached) return cached;
   const started = performance.now();
   const opts = searchQueryOptions(query);
-  const res = runSearch(db, { ...opts, page: 1, pageSize: Math.max(50, opts.page * opts.pageSize), returnIds: true });
+  const res = runSearch(db, { ...opts, page: 1, pageSize: Math.max(50, opts.page * opts.pageSize) });
   semantic.lastBm25Ms = performance.now() - started;
   if (bm25Cache.size >= 24) bm25Cache.delete(bm25Cache.keys().next().value);
   bm25Cache.set(hash, res);
@@ -119,14 +119,22 @@ function ensureBm25(db, hash, query) {
 async function computeHybrid(bm25, query) {
   const started = performance.now();
   const bm25Ids = bm25.items.map((item) => item.id).slice(0, 50);
-  const result = await window.LawSemantic.search(String(query.q || ''), { topK: 50 });
+  const allowedIds = filterRecordIds(articleById, searchQueryOptions(query));
+  const result = await window.LawSemantic.search(String(query.q || ''), { topK: 50, allowedIds });
   const fused = window.LawSemantic.fuse(bm25Ids, result.ids, { k: 60 });
-  const bm25All = new Set(bm25.allIds || bm25.items.map((item) => item.id));
-  const semanticOnly = result.ids.reduce((count, id) => count + (bm25All.has(id) ? 0 : 1), 0);
   const elapsedMs = performance.now() - started;
   semantic.lastSemanticMs = elapsedMs;
   semantic.lastHybridMs = elapsedMs;
-  return { status: 'ready', order: fused.order, records: articleById, total: bm25.total + semanticOnly, bm25, ms: result.ms, elapsedMs };
+  return {
+    status: 'ready',
+    order: fused.order,
+    records: articleById,
+    bm25,
+    ms: result.ms,
+    elapsedMs,
+    semanticCount: result.ids.length,
+    semanticRawCount: result.rawCount,
+  };
 }
 
 function hybridFor(hash, query, bm25) {
