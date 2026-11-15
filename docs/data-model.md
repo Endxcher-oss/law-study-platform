@@ -5,7 +5,7 @@
 - `builtAt` / `generator`：构建时间与构建脚本；页脚的“数据库构建于”取 `builtAt`（收录计数不上页脚，放在首页统计与[关于数据页](web-ui.md)）。
 - `source.repo`：上游语料仓库（`{name, url}`，页脚把语料名链到它）；`source.title` 是语料的中文名，`source.legalSource` 是条文原始出处，`source.license` 为语料许可。
 - `project`：本项目自身信息，`repository` / `homepage` / `license` 来自 `package.json`，`commit` / `committedAt` / `dirty` 在构建时用 git 读取（工作区有未提交改动时页脚会注明）——页脚那个“源码”链接与“构建提交”都取这里。
-- `counts`：文件 / 条文 / 关联 / 注解 / 指导性案例 / 裁判文书计数，供首页统计、`/api/meta` 与报表使用；`coverage` 的口径见下文。
+- `counts`：文件 / 条文 / 关联 / 注解 / 指导性案例 / 裁判文书计数，供首页统计与报表使用；`coverage` 的口径见下文。
 
 ## `catalog.json` — 文档目录（数组）
 
@@ -93,7 +93,7 @@
 
 配套内容：
 
-- **“条”与“处”**：抽取阶段每遇到一处条号引用就产出一条原始记录（同一处条文里把“第十条”写了两次就是两处）。同源、同目标、同写法、同可靠度的记录在构建时**合并为一条关联**，`mentions` 记下提及次数：所以 `links.json` 里是 **2,717 条关联**，而 `sum(mentions)` = **3,043 处提及**（`meta.counts.links` / `meta.counts.linkMentions`）。页面上的“N 处引用”用的是提及数，“关联 N 条”用的是去重后的条数。
+- **“条”与“处”**：抽取阶段每遇到一处条号引用就产出一条原始记录（同一处条文里把“第十条”写了两次就是两处）。同源、同目标、同写法、同可靠度的记录在构建时**合并为一条关联**，`mentions` 记下提及次数：所以 `links.json` 里是 **2,719 条关联**，而 `sum(mentions)` = **3,045 处提及**（`meta.counts.links` / `meta.counts.linkMentions`）。页面上的“N 处引用”用的是提及数，“关联 N 条”用的是去重后的条数。
 - `meta.json.coverage` 的分子分母**同一集合**：`lawArticles`（25,000 条法律法规条文）↔ `lawArticlesWithLinks`（1,262 条，5.0% 已挂上司法解释关联）。
 - 从司法解释出发的关联共 **1,808 条**（`interpretationLinks`，去重后）。
 - 未能定位到具体条号的引用都不丢弃：`t` 为 null 的有 **266 条**（含 300 处提及）——其中 4 条能确定是哪部法律（在“关联条文”里标“本平台未定位到原文”），262 条连法律名都没识别出来（收在文档页的“数据说明”与 `db/reports/build-report.json` 的 `unresolvedTop`）。

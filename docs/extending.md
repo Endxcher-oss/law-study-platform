@@ -21,7 +21,7 @@ npm run build && npm run verify   # verify 会逐字核对你的 quote
 上游语料的简称往往就是全称。在 `scripts/build-db.js` 的 `SHORT_TITLE_OVERRIDES` 里加一行 `'sfjs-xxx': '短名'`（只影响展示与简称匹配，不改 `title`），重新 `npm run build` 即可。
 
 ## 新增一种排序方式
-`server/search.js` 的 `SORTS` 表加一项（比较函数 + 中文标签），页面与 API 自动出现该选项。
+`core/search.js` 的 `SORTS` 表加一项（比较函数 + 中文标签），检索页自动出现该选项。
 
 ## 接入数据库/检索服务
-`server/db.js` 是唯一的数据访问层：它把 `db/` 载入内存并建立各种反查 Map（条文、文档、关联、案例、注解）供 API 与页面使用。换成 SQLite/Elasticsearch 时，只需保持该模块的导出接口不变。
+`core/db.js` 是唯一的数据访问层：它把 `db/` 载入内存并建立各种反查 Map（条文、文档、关联、案例、注解）供页面与检索使用。换成 SQLite/Elasticsearch 时，只需保持该模块的导出接口不变。

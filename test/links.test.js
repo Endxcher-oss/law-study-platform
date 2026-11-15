@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getDb } from '../server/db.js';
-import { articleIdUrl } from '../server/html.js';
+import { getDb } from '../core/db.js';
+import { articleIdUrl } from '../core/html.js';
 
 test('条文 id 能还原成真实存在的条文页地址', () => {
   const db = getDb();
@@ -15,13 +15,13 @@ test('条文 id 能还原成真实存在的条文页地址', () => {
   let fallback = 0;
   for (const [id, article] of db.articles) {
     const url = articleIdUrl(id);
-    if (url.startsWith('/d/')) {
-      const expected = `/d/${encodeURIComponent(article.docId)}/${article.slug}`;
+    if (url.startsWith('#/d/')) {
+      const expected = `#/d/${encodeURIComponent(article.docId)}/${article.slug}`;
       if (url !== expected) bad.push(`${id} → ${url}（应为 ${expected}）`);
       resolved += 1;
       continue;
     }
-    if (!/^\/search\?q=/.test(url)) bad.push(`${id} → ${url}`);
+    if (!/^#\/search\?q=/.test(url)) bad.push(`${id} → ${url}`);
     fallback += 1;
   }
   assert.deepEqual(bad, [], `条文地址还原失败：\n${bad.slice(0, 10).join('\n')}`);

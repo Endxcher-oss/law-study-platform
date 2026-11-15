@@ -1,13 +1,15 @@
 /**
- * 单文件离线站点的浏览器端：hash 路由复用服务端的页面路由表，数据由脚本内嵌。
+ * 单文件离线站点的浏览器端：hash 路由复用页面路由表，数据由脚本内嵌。
  */
 
-import { Database } from '../server/db.js';
-import { search as runSearch, suggest, filterRecordIds } from '../server/search.js';
-import { searchQueryOptions } from '../server/pages.js';
-import { resolveRoute, renderRoute } from '../server/routes.js';
+import { Database } from '../core/db.js';
+import { search as runSearch, suggest, filterRecordIds } from '../core/search.js';
+import { searchQueryOptions } from '../core/pages.js';
+import { resolveRoute, renderRoute } from '../core/routes.js';
 
 let currentHash = '';
+let pendingAutoSubmit = null;
+let pendingSortFocus = false;
 const positions = new Map();
 const hybridCache = new Map();
 const bm25Cache = new Map();
@@ -48,6 +50,15 @@ export function queryOf(search) {
     if (values.length) query[key] = values.flatMap((value) => value.split(','));
   }
   return query;
+}
+
+export function formHash(action, entries) {
+  const raw = action || '#/search';
+  const base = raw.charAt(0) === '#' ? raw : `#${raw}`;
+  const params = new URLSearchParams();
+  for (const [name, value] of entries) if (String(value) !== '') params.append(name, value);
+  const search = params.toString();
+  return `${base}${search ? `?${search}` : ''}`;
 }
 
 function semanticEligible(query) {
@@ -200,7 +211,7 @@ function draw(db, hash, { reset = false } = {}) {
   }
   const { html } = renderPage(db, hash, { hybrid });
   const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const body = stripScripts(parsed.body.innerHTML).replace(/\bhref="\/(?!\/)/g, 'href="#/');
+  const body = stripScripts(parsed.body.innerHTML);
   document.title = parsed.title;
   document.body.innerHTML = body;
   window.dispatchEvent(new Event('dsh:rendered'));
@@ -224,6 +235,11 @@ function draw(db, hash, { reset = false } = {}) {
   }
   if (reset) positions.delete(hash);
   window.scrollTo(0, reset ? 0 : positions.get(hash) || 0);
+  if (pendingSortFocus) {
+    pendingSortFocus = false;
+    const select = document.querySelector('select[data-autosubmit="sort"]');
+    if (select) select.focus({ preventScroll: true });
+  }
   if (pathname === '/search') scheduleEnhance(db, hash, query);
 }
 
@@ -280,13 +296,37 @@ export async function boot() {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
     event.preventDefault();
-    const params = new URLSearchParams();
-    for (const [name, value] of new FormData(form)) params.append(name, value);
-    const action = form.getAttribute('action') || '/search';
-    const search = params.toString();
-    const next = `#${action}${search ? `?${search}` : ''}`;
+    const next = formHash(form.getAttribute('action'), new FormData(form));
+    const auto = pendingAutoSubmit === form;
+    pendingAutoSubmit = null;
+    if (auto) {
+      if (document.location.hash === next) {
+        pendingSortFocus = false;
+        return;
+      }
+      document.location.replace(next);
+      return;
+    }
     if (document.location.hash === next) draw(db, next, { reset: true });
     else document.location.hash = next;
+  });
+
+  document.addEventListener('change', (event) => {
+    const select = event.target;
+    if (!select || typeof select.matches !== 'function') return;
+    if (!select.matches('select[data-autosubmit="sort"]')) return;
+    const form = select.form;
+    if (!(form instanceof HTMLFormElement)) return;
+    pendingAutoSubmit = form;
+    pendingSortFocus = true;
+    try {
+      form.requestSubmit();
+    } finally {
+      if (pendingAutoSubmit === form) {
+        pendingAutoSubmit = null;
+        pendingSortFocus = false;
+      }
+    }
   });
 
   document.addEventListener('click', (event) => {

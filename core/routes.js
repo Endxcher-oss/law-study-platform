@@ -1,6 +1,6 @@
 /**
- * 页面路由表：把解码后的路径与查询解析成页面调用，HTTP 与 hash 两个 adapter 共用。
- * adapter 只负责取路径、解码与发送；页面清单见 docs/web-ui.md。
+ * 页面路由表：把解码后的 hash 路径与查询解析成页面调用。
+ * 浏览器入口只负责取 hash、解码与渲染；页面清单见 docs/web-ui.md。
  */
 
 import * as pages from './pages.js';

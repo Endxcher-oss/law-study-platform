@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { getDb } from '../server/db.js';
+import { getDb } from '../core/db.js';
 import { articleRecords, corpusHash, readIndex, writeIndex } from '../scripts/lib/semantic-common.js';
 import { parseIndex, topK } from '../public/semantic/index.js';
 import { fuse } from '../public/semantic/fusion.js';

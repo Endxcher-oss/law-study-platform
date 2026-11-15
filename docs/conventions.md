@@ -10,7 +10,7 @@
 
 ## 分层与依赖
 
-- **服务端运行期零依赖**：只用 Node ≥ 20 标准库（ESM，`dependencies: {}`），不引入框架、模板引擎、分词库或数据库驱动。单文件站点的页面与检索模块按模块原文拼接内联，浏览器侧代码不依赖 Node（见 [portable-file.md](portable-file.md)）。
+- **构建期与站点侧零依赖**：构建脚本只用 Node ≥ 20 标准库（ESM，`dependencies: {}`），不引入框架、模板引擎、分词库或数据库驱动；站点页面与检索模块按模块原文拼接内联，浏览器侧代码不依赖 Node（见 [portable-file.md](portable-file.md)）。
 - **构建期允许 devDependencies 与打包器**：语义检索的构建使用 `onnxruntime-node`、`onnxruntime-web`、`esbuild`。`public/semantic/*` 是唯一经过打包的前端代码，产物 `build/semantic.bundle.js` 必须自带全部运行时资源（模型、wasm、索引由导出脚本另行内嵌），导出产物不得在运行期联网或读本地文件。
 - **模型不提交仓库**：`npm run setup:models` 按固定 SHA256 下载到 `data/models/`；该目录与 `build/` 都进 `.gitignore`。
 - 数据只朝一个方向流：
@@ -18,18 +18,18 @@
   ```
   data/raw（只读语料） + data/annotations（手写输入）
         └─ scripts/（离线构建）─► db/（只读产物）
-                                      └─ server/（只读内存索引）─► public/（渐进增强）
+                                      └─ core/（只读内存索引与页面）─► public/（前端交互）
   ```
 
 - **只读约定**：`data/raw/` 与 `db/` 都不手改。改内容要么改 `data/annotations/*.mjs`（AIGC 内容），要么改 `scripts/`（构建逻辑），然后 `npm run build`。
-- `server/db.js` 是唯一的数据访问层：换存储（SQLite / ES）只要保持它的导出接口不变（见 `docs/extending.md`）。
-- **浏览器可加载的模块**：`server/html.js`、`server/search.js`、`scripts/lib/cn-num.js` 会被单文件导出内联进 HTML，因此它们只能依赖标准 JS 与 `server/constants.js`（json/db 由调用方注入）。分层与导出规则见 [portable-file.md](portable-file.md)。
-- 页面渲染只用模板字符串 + 显式转义（`server/html.js`），不做字符串拼接式的“优化”。
+- `core/db.js` 是唯一的数据访问层：换存储（SQLite / ES）只要保持它的导出接口不变（见 `docs/extending.md`）。
+- **浏览器可加载的模块**：`core/html.js`、`core/search.js`、`scripts/lib/cn-num.js` 会被单文件导出内联进 HTML，因此它们只能依赖标准 JS 与 `core/constants.js`（json/db 由调用方注入）。分层与导出规则见 [portable-file.md](portable-file.md)。
+- 页面渲染只用模板字符串 + 显式转义（`core/html.js`），不做字符串拼接式的“优化”。
 
-## 前端约定（渐进增强）
+## 前端约定
 
-- 服务端渲染为准：禁用 JS 也能完整使用（目录树用原生 `<details>`、回到顶部是普通 `#top` 锚点、检索是表单 GET）。
-- JS 只做增强，并且都要有兜底：滚动类监听走 `requestAnimationFrame` 节流 + `{ passive: true }`；尊重 `prefers-reduced-motion`。
+- 页面在浏览器内渲染：数据由脚本解压后建索引，页面函数产出 HTML；目录树用原生 `<details>`，回到顶部是普通 `#top` 锚点，检索是普通表单。站点需要启用 JavaScript。
+- 脚本负责渲染页面与处理交互，并且都要有兜底：滚动类监听走 `requestAnimationFrame` 节流 + `{ passive: true }`；尊重 `prefers-reduced-motion`。
 - 交互改动要同时检查：窄屏（≤960px 页头变两行、≤760px 手机字号、≤420px 极窄屏）、打印（`@media print` 隐藏导航/悬浮件）、键盘（`/` 聚焦搜索、Esc 失焦）。
 - 窄屏适配都在 `public/style.css` 的 `@media` 区块里，响应式覆盖若与后面的单条规则同权重，必须排在它之后（`@media` 不会自动提权）。页面元素本身只做一处适配：法律总览的目录树包在 `<details class="toc-fold">` 里，桌面靠 CSS 隐去展开标记，窄屏才露出“展开 / 收起”。
 - 颜色只走 `:root` 变量：新增颜色要在 `:root` 与 `@media screen and (prefers-color-scheme: dark)` 里各定义一次，规则里不写死色值（`npm test` 会比对两边的颜色变量集合）。暗色跟随系统设置，没有手动开关。
@@ -52,16 +52,16 @@
 
 ## 性能约定
 
-- **不建倒排索引**：3 万条条文下线性扫描毫秒级完成，换来的是“改任何字段立刻生效”（见 `docs/search.md`）。
+- **不建倒排索引**：3 万条条文下线性扫描百毫秒级完成，换来的是“改任何字段立刻生效”（见 `docs/search.md`）。
 - 检索匹配读语料里预先算好的小写副本（`textLower` 等），命中后再用原文生成摘要与高亮。
-- 页面与索引都在启动时一次性建好，运行期不写盘、不缓存外部依赖。
+- 页面与索引都在打开站点时一次性建好，运行期不写盘、不缓存外部依赖。
 
 ## 改动后的自检清单
 
 ```bash
 npm run build      # 重建 db/（含告警统计）
 npm run verify     # 结构、引文逐字、条旨与 mentions 等不变式
-npm test           # 197 项：引用抽取 / 数据库 / 检索 / HTTP 端到端 / 路由 / 单文件 / 标注模块 / 分词器 / 语义 / 混合检索 / 相似度下限 / 文档
+npm test           # 引用抽取 / 数据库 / 检索 / 页面渲染 / 路由 / 单文件 / 标注模块 / 分词器 / 语义 / 混合检索 / 相似度下限 / 文档
 ```
 
 数据库或渲染层改动，建议再跑一次全库渲染扫描（每部文档的目录树与条文窗不变式）。

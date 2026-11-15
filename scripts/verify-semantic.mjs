@@ -8,8 +8,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getDb } from '../server/db.js';
-import { search as runSearch } from '../server/search.js';
+import { getDb } from '../core/db.js';
+import { search as runSearch } from '../core/search.js';
 import { NodeEmbedder } from './lib/embedder-node.js';
 import {
   DIM,

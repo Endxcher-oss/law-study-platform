@@ -6,9 +6,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getDb } from '../server/db.js';
-import { search as runSearch, filterRecordIds } from '../server/search.js';
-import { searchPage, searchQueryOptions } from '../server/pages.js';
+import { getDb } from '../core/db.js';
+import { search as runSearch, filterRecordIds } from '../core/search.js';
+import { searchPage, searchQueryOptions } from '../core/pages.js';
 import { fuse } from '../public/semantic/fusion.js';
 
 const db = getDb();
@@ -28,7 +28,7 @@ function hybridFor(query, semanticIds) {
 
 function renderedCards(html) {
   const results = html.slice(html.indexOf('<section class="results">'));
-  return [...results.matchAll(/<a href="\/d\/([a-z0-9-]+)\/([0-9-]+)" class="result-num"/g)].map((match) =>
+  return [...results.matchAll(/<a href="#\/d\/([a-z0-9-]+)\/([0-9-]+)" class="result-num"/g)].map((match) =>
     articleByPath.get(`${match[1]}/${match[2]}`),
   );
 }

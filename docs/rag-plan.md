@@ -9,7 +9,7 @@
 - 查询向量在浏览器内用 ONNX Runtime WebAssembly 计算，运行期不发起任何网络请求；
 - 3.1 万条条文的向量与索引在构建期算好，随 HTML 内嵌；
 - 检索页把现有 BM25 结果与向量召回按 RRF 融合，默认即混合检索；
-- 服务端（`npm start`）行为不变，现有页面、API 与测试不受影响；
+- 站点现有页面、检索与测试不受影响；
 - 语义链路不可用时自动退回纯 BM25，不阻断页面。
 
 本项目没有生成模型，这里的「RAG」只覆盖检索层（召回与排序），不生成答案。
@@ -17,7 +17,7 @@
 ## 2. 非目标
 
 - 生成式回答（不引入 LLM）；
-- 服务端语义检索（服务端仍用 BM25；索引与 embedder 结构上可复用，但本次不接线）；
+- 站点之外的检索服务（本次只在单文件站点里接线，索引与 embedder 结构上可复用）；
 - iPhone / 移动端兼容保证（只承诺桌面 Chrome、Firefox、Safari；移动端 best-effort，不做验收项）；
 - 多语言、跨语言检索（模型以中文为主）；
 - 增量索引：条文变化后重跑构建，不做运行时更新；
@@ -28,7 +28,7 @@
 | 编号 | 决策 | 选项 | 默认建议 |
 | --- | --- | --- | --- |
 | D1 | 嵌入模型 | ① bge-small-zh-v1.5 int8（MIT，23.9 MB，现成 ONNX）；② 自量化 m3e-small（社区只有 fp32 ONNX，许可空白） | ① |
-| D2 | 落地范围 | ① 仅 portable；② portable + 服务端 | ① |
+| D2 | 落地范围 | ① 仅单文件站点；② 其他运行形态（未采用） | ① |
 | D3 | 单文件体积上限 | 60 MB / 65 MB / 放宽 | 65 MB |
 | D4 | 模型文件分发 | ① 不提交，`setup:models` 按 SHA256 下载；② 提交进 `data/models/` | ① |
 | D5 | 融合方式 | RRF（k=60），BM25 top 50 + 语义 top 50 | 固定 |
@@ -147,7 +147,7 @@ vectors count × dim × int8
 
 `build:semantic` 支持 `--limit N` 只编码前 N 条，供开发自测；正式验收必须全量。编码用 `onnxruntime-node`，批大小 32、按长度分桶减少 padding；`--threads` 可调，默认 4。构建日志输出进度、截断数、耗时。
 
-依赖（devDependencies）：`onnxruntime-node`、`onnxruntime-web`、`esbuild`。运行期不新增 npm 依赖，浏览器侧全部内联。`conventions.md` 里「零依赖、不引入打包器」改为：服务端运行期仍零依赖；构建期允许 devDependencies 与打包器；导出产物必须自带全部运行时资源。
+依赖（devDependencies）：`onnxruntime-node`、`onnxruntime-web`、`esbuild`。运行期不新增 npm 依赖，浏览器侧全部内联。`conventions.md` 里「零依赖、不引入打包器」改为：站点运行期仍零依赖；构建期允许 devDependencies 与打包器；导出产物必须自带全部运行时资源。
 
 ## 8. 运行期设计
 
@@ -173,7 +173,7 @@ vectors count × dim × int8
 ### 8.3 检索页集成
 
 - `public/portable-app.js` 的检索路由改为异步：先取 BM25 结果，再尝试语义；
-- 语义结果以 `Map<articleId, rank>` 传给页面渲染层；`server/pages.js` 的检索页接受一个可选参数，缺省时行为与现在完全一致（服务端不受影响）；
+- 语义结果以 `Map<articleId, rank>` 传给页面渲染层；`core/pages.js` 的检索页接受一个可选参数，缺省时行为与现在完全一致；
 - 空查询、`scope=case`、`scope=gazette`、索引缺失时不做语义；语义 top-50 只在分类 / 单部法律 / “只看有注解”筛选后的条文里取，渲染层再按同一口径兜底；
 - 相似度下限 0.55 是产品口径，不是模型参数；低于下限的语义候选不进入融合。0.55 由 50 条评测与抢劫 / 抢夺 / 违约金 hard-negative 场景标定，模型或索引重建后必须重新标定。
 - URL 参数、分页、排序、表单行为不变；语义会补充 BM25 之外的同范围条文，并按融合分排序。
@@ -227,11 +227,11 @@ test/fixtures/semantic-eval.json
 
 ```text
 package.json                # scripts 与 devDependencies
-scripts/export-portable.js  # 内嵌模型 / wasm / 索引 / bundle；PORTABLE_LITE 用于快速自测
+scripts/export-portable.js  # 内嵌模型 / wasm / 索引 / bundle；样本模式用于快速自测
 public/portable-app.js      # 检索路由异步化、语义融合、加载提示
-server/pages.js             # 检索页接受可选融合参数（默认行为不变）
+core/pages.js               # 检索页接受可选融合参数（默认行为不变）
 public/style.css            # 加载提示与「混合检索」标注的样式
-test/portable.test.js       # 加 PORTABLE_LITE=1，断言仍为单文件
+test/portable.test.js       # 用样本模式，断言仍为单文件
 README.md                   # 快速开始与文档索引
 docs/portable-file.md       # 体积、加载、离线边界
 docs/architecture.md        # 新增文件与构建命令

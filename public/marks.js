@@ -5,7 +5,7 @@
 
   var root = typeof window !== 'undefined' ? window : globalThis;
   var doc = root.document || null;
-  var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
+  var linker = root.LawArticleLink ? root.LawArticleLink.create() : null;
   var format = root.LawNoteFormat ? root.LawNoteFormat.create(linker) : null;
   var store = null;
   var started = false;
@@ -291,12 +291,7 @@
   }
 
   function citeSource() {
-    if (typeof root.__DSH_CITE === 'function') return root.__DSH_CITE;
-    if (!root.fetch || !root.Promise) return null;
-    return function (q) {
-      return root.fetch('/api/suggest?q=' + encodeURIComponent(q), { headers: { accept: 'application/json' } })
-        .then(function (res) { return res.ok ? res.json() : null; });
-    };
+    return typeof root.__DSH_CITE === 'function' ? root.__DSH_CITE : null;
   }
 
   function start() {

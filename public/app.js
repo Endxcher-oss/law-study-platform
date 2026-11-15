@@ -1,4 +1,4 @@
-/* 前端交互（渐进增强，禁用 JS 也不影响阅读） */
+/* 前端交互：搜索建议、目录跳转、复制条文、快捷键。 */
 
 (function () {
   'use strict';
@@ -130,7 +130,7 @@
       var box = form.querySelector('input[name=q]');
       if (box && !box.value.trim()) {
         e.preventDefault();
-        location.assign('/search');
+        location.hash = '#/search';
       }
     });
   });

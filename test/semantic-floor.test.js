@@ -8,13 +8,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getDb } from '../server/db.js';
+import { getDb } from '../core/db.js';
 import { NodeEmbedder } from '../scripts/lib/embedder-node.js';
 import { QUERY_INSTRUCTION, articleRecords, readIndex } from '../scripts/lib/semantic-common.js';
 import { topK } from '../public/semantic/index.js';
 import { aboveFloor, SEMANTIC_MIN_SCORE } from '../public/semantic/config.js';
-import { search as runSearch, filterRecordIds } from '../server/search.js';
-import { searchQueryOptions } from '../server/pages.js';
+import { search as runSearch, filterRecordIds } from '../core/search.js';
+import { searchQueryOptions } from '../core/pages.js';
 import { fuse } from '../public/semantic/fusion.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');

@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { getDb, DB } from '../server/db.js';
+import { getDb, DB } from '../core/db.js';
 import { checkCrimeNames, loadCrimeNames } from '../scripts/lib/crime-names.js';
 
 const db = getDb();

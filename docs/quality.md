@@ -9,8 +9,8 @@
 | `npm run build:semantic` | 全量编码 31,311 条条文 → `db/semantic/`；支持 `--limit N`、`--threads N` |
 | `npm run build:runtime` | esbuild 打包 `public/semantic/*` → `build/semantic.bundle.js` |
 | `npm run verify:semantic` | 索引完整性（count/dim/order/corpusHash/scale）、50 条评测的 BM25 / 语义 / 混合 / 下限 R@10 与 MRR、延迟与稳定性 → `db/reports/semantic.json` |
-| `npm run export:portable` | 单文件导出：整站 + 数据 + 语义资源打成一份 HTML，供 `file://` 直接打开；`PORTABLE_LITE=1` 只导出关键词版 |
-| `npm test` | 197 项：引用抽取 11 + 数据库 23 + 检索 25 + HTTP 端到端 35（含关系图谱与畸形路径）+ 路由 4 + 单文件 4 + 标签 6 + 标注存储 7 + 标注格式 10 + 落点计划 10 + 引用选择器 14 + 文章上下文 12 + 条文链接 8（模块 7 + 服务端 1）+ 分词器 5 + 语义 6 + 混合检索 8 + 相似度下限 6 + 文档 3 |
+| `npm run export:portable` | 单文件导出：整站 + 数据 + 语义资源打成一份 HTML，供 `file://` 直接打开 |
+| `npm test` | 174 项：引用抽取 11 + 数据库 23 + 检索 25 + 页面渲染 13 + 路由 4 + 单文件 5 + 标签 6 + 标注存储 7 + 标注格式 10 + 落点计划 10 + 引用选择器 14 + 文章上下文 12 + 条文链接 5 + 条文地址 1 + 分词器 5 + 语义 6 + 混合检索 8 + 相似度下限 6 + 文档 3 |
 
 语义检索的**判据**：
 

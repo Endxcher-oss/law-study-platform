@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getDb, HIERARCHY } from '../server/db.js';
+import { getDb, HIERARCHY } from '../core/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -61,11 +61,11 @@ const byDivision = db.taxonomy.categories.filter((c) => c.kind !== 'case').map((
   };
 });
 
-const byCategory = HIERARCHY.concat('指导性案例').map((cat) => {
+const byCategory = HIERARCHY.filter((cat) => cat !== '指导性案例').map((cat) => {
   const list = db.catalog.filter((d) => d.category === cat);
   return { category: cat, documents: list.length, articles: list.reduce((n, d) => n + d.articleCount, 0) };
 });
-if (counts.cases) byCategory.push({ category: '指导性案例（正文）', documents: counts.cases, articles: 0 });
+if (counts.cases) byCategory.push({ category: '指导性案例', documents: counts.cases, articles: 0 });
 
 const linkByConfidence = {};
 for (const l of db.links) linkByConfidence[l.c] = (linkByConfidence[l.c] || 0) + 1;

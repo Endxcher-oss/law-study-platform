@@ -4,8 +4,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getDb } from '../server/db.js';
-import { search, directHit, nameMatches, tokenize, normalizeQuery, highlight, suggest } from '../server/search.js';
+import { getDb } from '../core/db.js';
+import { search, directHit, nameMatches, tokenize, normalizeQuery, highlight, suggest } from '../core/search.js';
 
 const db = getDb();
 
@@ -88,9 +88,11 @@ test('分类可限定指导性案例', () => {
 
 test('排序方式：层级、时间、命中数', () => {
   const hier = search(db, { q: '违约金', sort: 'hierarchy', pageSize: 30 });
-  const rank = { 宪法: 0, 法律: 1, 行政法规: 2, 司法解释: 3 };
-  const ranks = hier.items.map((i) => rank[i.category] ?? 4);
+  const rank = { 宪法: 0, 法律: 1, 行政法规: 2, 司法解释: 3, 指导性案例: 4 };
+  const ranks = hier.items.map((i) => rank[i.category] ?? 9);
   for (let i = 1; i < ranks.length; i += 1) assert.ok(ranks[i] >= ranks[i - 1], '层级排序应单调不减');
+  const firstCase = ranks.indexOf(4);
+  if (firstCase !== -1) assert.ok(ranks.slice(firstCase).every((r) => r === 4), '指导性案例应排在效力层级最后');
 
   const desc = search(db, { q: '违约金', sort: 'date_desc', pageSize: 30 });
   const dates = desc.items.map((i) => i.promulgationDate || '').filter(Boolean);
@@ -116,8 +118,8 @@ test('无查询词时按排序浏览全库', () => {
   const res = search(db, { q: '', sort: 'hierarchy', pageSize: 30 });
   assert.ok(res.total > 1000, '空查询应能浏览整个语料');
   assert.equal(res.items.length, 30);
-  const rank = { 宪法: 0, 法律: 1, 行政法规: 2, 司法解释: 3 };
-  const ranks = res.items.map((i) => rank[i.category] ?? 4);
+  const rank = { 宪法: 0, 法律: 1, 行政法规: 2, 司法解释: 3, 指导性案例: 4 };
+  const ranks = res.items.map((i) => rank[i.category] ?? 9);
   for (let i = 1; i < ranks.length; i += 1) assert.ok(ranks[i] >= ranks[i - 1], '浏览模式也应按层级排序');
 
   const desc = search(db, { q: '', sort: 'date_desc', pageSize: 20 });

@@ -4,6 +4,7 @@
  */
 
 import { cnToInt, suffixSeq } from '../scripts/lib/cn-num.js';
+import { CATEGORY_RANK } from './constants.js';
 
 const FULLWIDTH_OFFSET = 0xfee0;
 
@@ -221,7 +222,7 @@ export function documentMatches(db, name, limit = Infinity) {
     else if (short.startsWith(n) || compact.startsWith(n) || aliases.some((a) => a.startsWith(n))) note(d.id, 1);
     else if (compact.includes(n) || (short.length >= 2 && n.includes(short)) || aliases.some((a) => n.includes(a))) note(d.id, 2);
   }
-  const catRank = (x) => (x.category === '宪法' ? 0 : x.category === '法律' ? 1 : x.category === '行政法规' ? 2 : 3);
+  const catRank = (x) => CATEGORY_RANK[x.category] ?? 9;
   return [...score.entries()]
     .map(([id, s]) => ({ doc: db.catalogById.get(id), level: s }))
     .filter((x) => x.doc)
@@ -271,8 +272,6 @@ function countOccurrences(hay, term, cap = 6) {
   }
   return n;
 }
-
-const CATEGORY_RANK = { 宪法: 0, 法律: 1, 行政法规: 2, 司法解释: 3, 指导性案例: 2 };
 
 export function search(db, opts = {}) {
   const { q, scope = 'all', docId = null, sort = 'relevance', page = 1, pageSize = 20, onlyAnnotated = false, gazetteOnly = false } = opts;

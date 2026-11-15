@@ -186,15 +186,12 @@ function corpusHashOfDocs(docs) {
 }
 
 function buildSemanticAssets(sources) {
-  if (process.env.PORTABLE_LITE === '1') return { scripts: '', license: '', sizes: {} };
-  if ((process.env.PORTABLE_DOCS || '').trim()) {
-    throw new Error('样本导出（PORTABLE_DOCS）与全量语义索引不兼容；请设置 PORTABLE_LITE=1 只导出轻量单文件。');
-  }
+  if ((process.env.PORTABLE_DOCS || '').trim()) return { scripts: '', license: '', sizes: {} };
   const missing = Object.entries(SEMANTIC_FILES)
     .filter(([, rel]) => !fs.existsSync(path.join(ROOT, rel)))
     .map(([key, rel]) => `  - ${rel}（修复：${SEMANTIC_FIX[key]}）`);
   if (missing.length) {
-    throw new Error(`缺少语义产物，无法内嵌：\n${missing.join('\n')}\n先运行上述命令，或设置 PORTABLE_LITE=1 只导出轻量单文件。`);
+    throw new Error(`缺少语义产物，无法内嵌：\n${missing.join('\n')}\n先运行上述命令。`);
   }
   const meta = JSON.parse(fs.readFileSync(path.join(ROOT, SEMANTIC_FILES.meta), 'utf8'));
   const expectedHash = corpusHashOfDocs(sources.docs);
@@ -300,7 +297,6 @@ ${css}
 .portable-boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--bg); color: var(--ink-muted); font-family: var(--sans); font-size: 15px; text-align: center; }
 </style>
 <script>
-window.__DSH_PORTABLE = true;
 ${app.replace(/<\/script/gi, '<\\/script')}
 </script>
 <script>
@@ -339,7 +335,7 @@ ${graph.replace(/<\/script/gi, '<\\/script')}
 ${semantic.scripts}
 </head>
 <body>
-<div class="portable-boot" role="status" aria-live="polite">正在准备离线站点……</div>
+<div class="portable-boot" role="status" aria-live="polite">正在准备离线站点……<noscript><br>本站需要启用 JavaScript。</noscript></div>
 <script id="db-data" type="application/gzip-base64">${data}</script>
 ${semanticBundle ? `<script>\n${semanticBundle.replace(/<\/script/gi, '<\\/script')}\n</script>` : ''}
 <script>
@@ -354,11 +350,11 @@ ${bundle.replace(/<\/script/gi, '<\\/script')}
   if (size > limit) {
     fs.mkdirSync(path.dirname(OUT), { recursive: true });
     fs.writeFileSync(OUT, html);
-    throw new Error(`单文件 ${(size / 1048576).toFixed(1)} MB 超过 65 MB 上限；可用 PORTABLE_LITE=1 导出轻量版。`);
+    throw new Error(`单文件 ${(size / 1048576).toFixed(1)} MB 超过 65 MB 上限。`);
   }
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   fs.writeFileSync(OUT, html);
-  const semanticLabel = semantic.scripts ? `；语义资源 base64 ${((Object.values(semantic.sizes).reduce((a, b) => a + b, 0)) / 1048576).toFixed(1)} MB` : '；轻量版（无语义）';
+  const semanticLabel = semantic.scripts ? `；语义资源 base64 ${((Object.values(semantic.sizes).reduce((a, b) => a + b, 0)) / 1048576).toFixed(1)} MB` : '；样本（不内嵌语义资源）';
   console.log(`单文件：${path.relative(ROOT, OUT)}（${(size / 1048576).toFixed(1)} MB，文档 ${sources.docs.length} 篇${semanticLabel}）`);
 }
 

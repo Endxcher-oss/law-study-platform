@@ -1,10 +1,9 @@
 /**
- * 条文关系图谱：读取服务端内联的图数据，画成静态 SVG，可拖动、滚轮缩放、复位。
+ * 条文关系图谱：读取页面内联的图数据，画成静态 SVG，可拖动、滚轮缩放、复位。
  * 节点链接在新标签页打开；不产生任何动画。
  */
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
-  var linker = window.LawArticleLink ? window.LawArticleLink.create({ portable: !!window.__DSH_PORTABLE }) : null;
 
   function setup() {
     var dialog = document.querySelector('.graph-dialog');
@@ -43,7 +42,7 @@
     var box = { x: initial.x, y: initial.y, w: initial.w, h: initial.h };
 
     function nodeHref(node) {
-      return linker.fromPath(node.href);
+      return node.href || '#/';
     }
 
     function el(name, attrs) {

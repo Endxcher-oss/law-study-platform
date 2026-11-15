@@ -4,6 +4,7 @@
  */
 
 import { getDb, CONFIDENCE } from './db.js';
+import { CATEGORY_RANK } from './constants.js';
 import {
   esc, layout, categoryBadge, levelBadge, confBadge, crumbs, articleUrl, docUrl, caseUrl, gazetteUrl,
   classificationUrl, searchUrl, pagination, statCard, emptyState, articleCard, articleIdUrl, sectionTitle, docHitList,
@@ -14,7 +15,7 @@ const SORTS = [
   ['relevance', '相关度'],
   ['date_desc', '颁布时间：新 → 旧'],
   ['date_asc', '颁布时间：旧 → 新'],
-  ['hierarchy', '法律位阶（宪法 → 司法解释）'],
+  ['hierarchy', '宪法 → 指导性案例'],
   ['annot', '注解优先'],
   ['order', '按法律名称 + 条号'],
 ];
@@ -118,7 +119,7 @@ export function homePage(db) {
   return layout({ title: '首页', body, meta, activeNav: 'home' });
 }
 
-function searchForm(db, { big = false, opts = {} } = {}) {
+function searchForm(db, { big = false, opts = {}, autoSort = false } = {}) {
   const sortOpts = SORTS.map(([v, l]) => `<option value="${v}"${opts.sort === v ? ' selected' : ''}>${l}</option>`).join('');
   const off = opts.gazetteOnly ? ' disabled' : '';
   const scopes = splitList(opts.scope);
@@ -139,14 +140,14 @@ function searchForm(db, { big = false, opts = {} } = {}) {
       .join(''),
     '分类：',
   );
-  return `<form class="search-form${big ? ' is-big' : ''}" action="/search" method="get" role="search">
+  return `<form class="search-form${big ? ' is-big' : ''}" action="#/search" method="get" role="search">
   <div class="search-row">
     <input type="search" name="q" value="${esc(opts.q || '')}" placeholder="输入关键词，或“民法典 585”“违约金 调整”" autocomplete="off" aria-label="检索关键词">
     <button type="submit">检索</button>
   </div>
   <div class="search-filters">
     ${scopeBox}
-    <label>排序 <select name="sort">${sortOpts}</select></label>
+    <label>排序 <select name="sort"${autoSort ? ' data-autosubmit="sort"' : ''}>${sortOpts}</select></label>
     <label class="check"><input type="checkbox" name="annotated" value="1"${opts.onlyAnnotated ? ' checked' : ''}${off}> 只看有注解的条文</label>
     <label class="check"><input type="checkbox" name="gazette" value="1"${opts.gazetteOnly ? ' checked' : ''}> 只搜索裁判文书</label>
     ${opts.docId ? `<input type="hidden" name="doc" value="${esc(opts.docId)}">` : ''}
@@ -160,7 +161,7 @@ export function classificationsPage(db) {
     .map((category) => {
       const stats = db.meta.categories[category.id] || { documents: 0, articles: 0 };
       const unit = category.kind === 'case' ? '件' : '部';
-      const href = category.kind === 'case' ? '/cases' : classificationUrl(category.id);
+      const href = category.kind === 'case' ? '#/cases' : classificationUrl(category.id);
       return `<section class="block">
     <h2 class="block-title"><a href="${href}">${esc(category.name)}</a> <span class="muted">${stats.documents} ${unit}${category.kind === 'case' ? '' : ` / ${stats.articles} 条`}</span></h2>
     ${category.description ? `<p class="muted">${esc(category.description)}</p>` : ''}
@@ -183,7 +184,7 @@ export function classificationPage(db, categoryId) {
   const countLabel = category.kind === 'department' ? '收录法律' : `收录${category.name}`;
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '分类', href: '/classifications' }, { label: category.name }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '分类', href: '#/classifications' }, { label: category.name }])}
 <section class="page-head">
   <h1>${esc(category.name)}</h1>
   ${category.description ? `<p class="muted">${esc(category.description)}</p>` : ''}
@@ -233,7 +234,6 @@ function statInline(db, docId) {
   return `<span class="inline-stat">${parts.map(esc).join(' · ')}</span>`;
 }
 
-const CATEGORY_RANK = { 宪法: 0, 法律: 1, 行政法规: 2, 司法解释: 3 };
 function categoryThenTitle(a, b) {
   return (CATEGORY_RANK[a.category] ?? 9) - (CATEGORY_RANK[b.category] ?? 9) || a.shortTitle.localeCompare(b.shortTitle, 'zh');
 }
@@ -411,7 +411,7 @@ ${crumbs(breadcrumbTrail(db, doc))}
     <h3>条文（${matched.length ? `${from} – ${Math.min(from + step - 1, matched.length)} / ${matched.length}` : '0'}）${
       keyword ? `　<span class="muted">筛选：“${esc(keyword)}” <a href="${docUrl(doc.id)}#toc">清除</a></span>` : ''
     }</h3>
-    ${keyword && !matched.length ? `<p class="muted">本文档没有包含“${esc(keyword)}”的条文。<a href="/search?q=${encodeURIComponent(keyword)}">改为全库检索</a></p>` : ''}
+    ${keyword && !matched.length ? `<p class="muted">本文档没有包含“${esc(keyword)}”的条文。<a href="#/search?q=${encodeURIComponent(keyword)}">改为全库检索</a></p>` : ''}
     <ul class="toc-article-list">${articleList}</ul>
     ${pager}
   </section>
@@ -500,8 +500,8 @@ ${
 function breadcrumbTrail(db, doc) {
   const category = db.categoryById.get(doc.division);
   return [
-    { label: '首页', href: '/' },
-    { label: '分类', href: '/classifications' },
+    { label: '首页', href: '#/' },
+    { label: '分类', href: '#/classifications' },
     { label: category?.name || '未分类', href: classificationUrl(doc.division) },
     { label: doc.shortTitle },
   ];
@@ -1000,11 +1000,11 @@ export function searchPage(db, query, hybrid = null) {
 
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '检索' }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '检索' }])}
 <section class="page-head search-head">
   <h1>全库检索</h1>
   <p class="muted">可指定分类、排序方式；输入“民法典 585”可直接定位条文。勾选“只搜索裁判文书”则只在《最高人民法院公报》裁判文书里检索。</p>
-  ${searchForm(db, { opts })}
+  ${searchForm(db, { opts, autoSort: true })}
   ${doc ? `<p class="muted">当前限定在《${esc(doc.title)}》内检索　<a href="${searchUrl({ ...params, doc: '' })}">取消限定</a></p>` : ''}
 </section>
 ${direct}
@@ -1040,15 +1040,15 @@ export function notesPage(db, query) {
     .filter((x) => x.n > 0);
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '疑难注解' }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '疑难注解' }])}
 <section class="page-head">
   <h1>疑难条文注解</h1>
   <p class="muted">AIGC 生成的注解共 ${db.curatedAnnotations.length} 条：说明疑难所在、给出适用要点与易错点，并逐条附上作为依据的司法解释原文（引文与库中条文逐一比对）。</p>
   <div class="domain-nav">
-    <a class="chip${division === 'all' ? ' is-active' : ''}" href="/notes">全部 <em>${db.curatedAnnotations.length}</em></a>
-    ${byDivision.map(({ d, n }) => `<a class="chip${division === d.id ? ' is-active' : ''}" href="/notes?division=${d.id}">${esc(d.name)} <em>${n}</em></a>`).join('')}
-    <a class="chip${level === 'key' ? ' is-active' : ''}" href="/notes?level=key">重点条文</a>
-    <a class="chip${level === 'warning' ? ' is-active' : ''}" href="/notes?level=warning">易错条文</a>
+    <a class="chip${division === 'all' ? ' is-active' : ''}" href="#/notes">全部 <em>${db.curatedAnnotations.length}</em></a>
+    ${byDivision.map(({ d, n }) => `<a class="chip${division === d.id ? ' is-active' : ''}" href="#/notes?division=${d.id}">${esc(d.name)} <em>${n}</em></a>`).join('')}
+    <a class="chip${level === 'key' ? ' is-active' : ''}" href="#/notes?level=key">重点条文</a>
+    <a class="chip${level === 'warning' ? ' is-active' : ''}" href="#/notes?level=warning">易错条文</a>
   </div>
 </section>
 <section class="block">
@@ -1094,11 +1094,11 @@ export function casesPage(db, query) {
   const items = list.slice((page - 1) * pageSize, page * pageSize);
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '指导性案例' }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '指导性案例' }])}
 <section class="page-head">
   <h1>最高人民法院指导性案例</h1>
   <p class="muted">共 ${db.cases.length} 件。每件案例标注了关联法条，可从条文进入案例，也可从案例回到条文。</p>
-  <form class="search-form" action="/cases" method="get" role="search">
+  <form class="search-form" action="#/cases" method="get" role="search">
     <div class="search-row"><input type="search" name="q" value="${esc(q)}" placeholder="按标题、关键词、裁判要点检索…"><button type="submit">检索</button></div>
   </form>
 </section>
@@ -1117,7 +1117,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '指导性案例' }])}
     )
     .join('') || emptyState('没有命中案例。')}
 </section>
-${pagination({ page, pageSize, total, makeUrl: (p) => `/cases?${new URLSearchParams({ q, page: String(p) })}` })}
+${pagination({ page, pageSize, total, makeUrl: (p) => `#/cases?${new URLSearchParams({ q, page: String(p) })}` })}
 `;
   return layout({ title: '指导性案例', body, meta, activeNav: 'cases' });
 }
@@ -1128,11 +1128,11 @@ export function casePage(db, id) {
   if (!c) return notFoundPage(db, `未收录该案例：${id}`);
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '指导性案例', href: '/cases' }, { label: `${c.number} 号` }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '指导性案例', href: '#/cases' }, { label: `${c.number} 号` }])}
 <section class="page-head">
   <h1>指导案例 ${c.number} 号<br>${esc(c.title)}</h1>
   <p class="doc-meta">${esc(c.issuedLine || '')}${c.publishedAt ? ` · 发布于 ${esc(c.publishedAt)}` : ''}</p>
-  <div class="keywords">${(c.keywords || []).map((k) => `<a class="chip" href="/cases?q=${encodeURIComponent(k)}">${esc(k)}</a>`).join('')}</div>
+  <div class="keywords">${(c.keywords || []).map((k) => `<a class="chip" href="#/cases?q=${encodeURIComponent(k)}">${esc(k)}</a>`).join('')}</div>
 </section>
 <div class="two-col case-grid">
   <section class="block">
@@ -1173,11 +1173,11 @@ export function gazettesPage(db, query) {
   const items = list.slice((page - 1) * pageSize, page * pageSize);
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '裁判文书' }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '裁判文书' }])}
 <section class="page-head">
   <h1>《最高人民法院公报》裁判文书</h1>
-  <p class="muted">共 ${all.length} 件（${years[years.length - 1]}–${years[0]} 年），含裁判摘要与文书全文，来源于最高人民法院公报官网。本页只收文书正文与客观元数据，<strong>不与法条建立条文级关联</strong>：需要按法条检索请用<a href="/search">全库检索</a>。</p>
-  <form class="search-form" action="/search" method="get" role="search">
+  <p class="muted">共 ${all.length} 件（${years[years.length - 1]}–${years[0]} 年），含裁判摘要与文书全文，来源于最高人民法院公报官网。本页只收文书正文与客观元数据，<strong>不与法条建立条文级关联</strong>：需要按法条检索请用<a href="#/search">全库检索</a>。</p>
+  <form class="search-form" action="#/search" method="get" role="search">
     <input type="hidden" name="gazette" value="1">
     <div class="search-row"><input type="search" name="q" value="${esc(q)}" placeholder="在裁判文书里检索（标题、案号、法院、裁判摘要与全文）…"><button type="submit">检索裁判文书</button></div>
   </form>
@@ -1204,7 +1204,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '裁判文书' }])}
     )
     .join('') || emptyState('没有命中裁判文书。')}
 </section>
-${pagination({ page, pageSize, total: list.length, makeUrl: (p) => `/gazettes?page=${p}` })}
+${pagination({ page, pageSize, total: list.length, makeUrl: (p) => `#/gazettes?page=${p}` })}
 `;
   return layout({ title: '裁判文书', body, meta, activeNav: 'gazettes' });
 }
@@ -1212,10 +1212,10 @@ ${pagination({ page, pageSize, total: list.length, makeUrl: (p) => `/gazettes?pa
 export function gazettePage(db, id) {
   const meta = metaFromDb(db);
   const g = db.gazetteById.get(id);
-  if (!g) return notFoundPage(db, `未收录该裁判文书：${id}`, [{ href: '/gazettes', label: '回到裁判文书列表' }]);
+  if (!g) return notFoundPage(db, `未收录该裁判文书：${id}`, [{ href: '#/gazettes', label: '回到裁判文书列表' }]);
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '裁判文书', href: '/gazettes' }, { label: `${g.issueYear} 年第 ${g.issueNo} 期` }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '裁判文书', href: '#/gazettes' }, { label: `${g.issueYear} 年第 ${g.issueNo} 期` }])}
 <article class="article-main gazette-main">
   <header class="article-head">
     <h1>${esc(g.title)}</h1>
@@ -1241,12 +1241,12 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '裁判文书', href: '/gazet
     <div class="article-tools">
       <button class="btn js-copy" data-target="#gazette-text">复制全文</button>
       ${g.sourceUrl ? `<a class="btn" href="${esc(g.sourceUrl)}" target="_blank" rel="noopener">公报原文</a>` : ''}
-      <a class="btn" href="/gazettes">回到列表</a>
+      <a class="btn" href="#/gazettes">回到列表</a>
     </div>
   </section>
 
   <section class="block">
-    <p class="muted">本文书收录的是裁判文书正文与客观元数据（案号、审理法院、文书类型、公报期号），编辑加工的评述未收录。本平台<strong>不与法条建立条文级关联</strong>；文书里引用的法条请以原文为准，需要按条文查看请用<a href="/search">全库检索</a>。</p>
+    <p class="muted">本文书收录的是裁判文书正文与客观元数据（案号、审理法院、文书类型、公报期号），编辑加工的评述未收录。本平台<strong>不与法条建立条文级关联</strong>；文书里引用的法条请以原文为准，需要按条文查看请用<a href="#/search">全库检索</a>。</p>
   </section>
 </article>
 `;
@@ -1256,7 +1256,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '裁判文书', href: '/gazet
 export function marksPage(db) {
   const meta = metaFromDb(db);
   const body = `
-${crumbs([{ href: '/', label: '首页' }, { href: '/marks', label: '标注' }])}
+${crumbs([{ href: '#/', label: '首页' }, { href: '#/marks', label: '标注' }])}
 <section class="page-head">
   <h1>标注</h1>
 </section>
@@ -1290,14 +1290,14 @@ export function aboutPage(db) {
     .join('');
 
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '关于数据' }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '关于数据' }])}
 <section class="page-head"><h1>关于数据与方法</h1></section>
 
 <section class="block prose">
   <h2>1. 数据来源</h2>
   <p>条文正文取自 <a href="https://flk.npc.gov.cn/" target="_blank" rel="noopener">国家法律法规数据库</a> 的公开文本，经 <code>chinese-law-corpus</code>（CC0-1.0）项目整理为逐条结构化语料；司法解释与指导性案例来自最高人民法院公开发布。本平台不修改条文正文，仅做结构化、分类与关联。</p>
   <p>收录情况：${c.documents} 部文件（法律与宪法 ${c.codes} 部、行政法规 ${c.regulations} 部、司法解释 ${c.interpretations} 部），共 ${c.articles} 条条文；构建 ${c.links} 条条文级关联、${c.annotations} 条注解、${c.cases} 件指导性案例${c.rubrics ? `，另有 ${c.rubrics} 条 AIGC 生成的条文主旨` : ''}。</p>
-  <p>另独立收录《最高人民法院公报》裁判文书 ${c.gazette} 件（2003 年以来，含裁判摘要与文书全文，见<a href="/gazettes">裁判文书</a>）。这批文书只保留客观元数据与正文，<strong>不与法条建立条文级关联</strong>，也不参与默认的条文检索（检索页勾选“只搜索裁判文书”时可全文检索）。</p>
+  <p>另独立收录《最高人民法院公报》裁判文书 ${c.gazette} 件（2003 年以来，含裁判摘要与文书全文，见<a href="#/gazettes">裁判文书</a>）。这批文书只保留客观元数据与正文，<strong>不与法条建立条文级关联</strong>，也不参与默认的条文检索（检索页勾选“只搜索裁判文书”时可全文检索）。</p>
   <p>本平台源码以 MIT 许可发布（见页脚“源码”链接）。</p>
 
   <h2>2. 分类体系</h2>
@@ -1317,7 +1317,7 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '关于数据' }])}
   <p>注解全部由 AIGC 生成，收录在编辑层 <code>data/annotations/curated.mjs</code>：说明疑难点、给出要点与易错点，并逐条附上依据的司法解释原文。构建时会校验引文是否为库中条文的原文子串，避免转述失真。</p>
 
   <h2>5. 检索</h2>
-  <p>中文按二元组（bigram）切分、英文与数字按词元切分，配合覆盖率阈值、连续短语加权与字段权重（标题 &gt; 注解 &gt; 正文）排序；支持按分类、单部法律限定范围，支持相关度、颁布时间、法律位阶、注解优先等排序方式。不引入分词与检索引擎依赖，语料规模下线性扫描即可在毫秒级返回。</p>
+  <p>中文按二元组（bigram）切分、英文与数字按词元切分，配合覆盖率阈值、连续短语加权与字段权重（标题 &gt; 注解 &gt; 正文）排序；支持按分类、单部法律限定范围，支持相关度、颁布时间、效力层级、注解优先等排序方式。不引入分词与检索引擎依赖，语料规模下线性扫描即可在毫秒级返回。</p>
 
   <h2>6. 已知局限</h2>
   <ul>
@@ -1327,11 +1327,11 @@ ${crumbs([{ label: '首页', href: '/' }, { label: '关于数据' }])}
     <li>本平台为学习工具，内容不构成法律意见，引用请以官方发布文本为准。</li>
   </ul>
 
-  <h2>7. 本地运行</h2>
-  <pre class="code">npm run build   # 重建 db/（读取 data/raw，生成结构化数据库与关联图）
-npm start       # 启动本地服务，默认 http://localhost:3000
-npm run verify  # 校验 db/ 完整性
-npm test        # 运行检索与关联的单元测试</pre>
+  <h2>7. 本地构建</h2>
+  <pre class="code">npm run build            # 重建 db/（读取 data/raw，生成结构化数据库与关联图）
+npm run export:portable  # 生成 dist-portable/index.html，双击即可离线阅读
+npm run verify           # 校验 db/ 完整性
+npm test                 # 运行检索与关联的单元测试</pre>
 </section>
 `;
   return layout({ title: '关于数据', body, meta, activeNav: 'about' });
@@ -1342,7 +1342,7 @@ export function tagsPage(db) {
   const categories = {};
   for (const d of db.docs.values()) categories[d.id] = d.category;
   const body = `
-${crumbs([{ href: '/', label: '首页' }, { href: '/tags', label: '标签' }])}
+${crumbs([{ href: '#/', label: '首页' }, { href: '#/tags', label: '标签' }])}
 <section class="page-head">
   <h1>标签</h1>
 </section>
@@ -1370,11 +1370,11 @@ ${crumbs([{ href: '/', label: '首页' }, { href: '/tags', label: '标签' }])}
 export function notFoundPage(db, message, links = []) {
   const meta = metaFromDb(db);
   const body = `
-${crumbs([{ label: '首页', href: '/' }, { label: '未找到' }])}
+${crumbs([{ label: '首页', href: '#/' }, { label: '未找到' }])}
 <section class="page-head"><h1>未找到</h1><p class="muted">${esc(message)}</p></section>
 <section class="block">
   ${links.length ? `<ul class="link-list">${links.map((l) => `<li><a href="${esc(l.href)}">${esc(l.label)}</a></li>`).join('')}</ul>` : ''}
-  <p><a class="btn" href="/search">去检索</a> <a class="btn" href="/">回首页</a></p>
+  <p><a class="btn" href="#/search">去检索</a> <a class="btn" href="#/">回首页</a></p>
 </section>`;
   return { status: 404, html: layout({ title: '未找到', body, meta }) };
 }

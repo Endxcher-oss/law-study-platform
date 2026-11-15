@@ -5,38 +5,50 @@
 ## 命令
 
 ```bash
-npm run export:portable      # 产物：dist-portable/index.html，整库约 50 MB（含离线语义检索）
-PORTABLE_LITE=1 npm run export:portable   # 轻量版，约 11 MB（仅关键词检索）
+npm run setup:models      # 首次：下载并校验 BGE-small-zh-v1.5（约 24 MB，不提交仓库）
+npm run build             # 由 data/raw 构建 db/
+npm run build:semantic    # 编码 31,311 条条文 → db/semantic/
+npm run build:runtime     # 打包浏览器语义运行时 → build/semantic.bundle.js
+npm run export:portable   # 产物：dist-portable/index.html，约 50 MB
 ```
 
-完整版依赖三样构建产物：`data/models/bge-small-zh-v1.5/`（`npm run setup:models`）、`db/semantic/`（`npm run build:semantic`）与 `build/semantic.bundle.js`（`npm run build:runtime`）。缺任意一项且未设置 `PORTABLE_LITE=1` 时，导出会列出缺失文件与修复命令并退出。
+导出依赖三样构建产物：`data/models/bge-small-zh-v1.5/`、`db/semantic/` 与 `build/semantic.bundle.js`。缺任意一项时，导出会列出缺失文件与修复命令并退出。
 
-样本导出（只带指定文档，产物约 1 MB，测试用）：
+本地预览用样本导出（只带指定文档、跳过案例与语义资源，产物约 1 MB）：
 
 ```bash
-PORTABLE_LITE=1 PORTABLE_DOCS=civil-code PORTABLE_SKIP_CASES=1 PORTABLE_OUT=/tmp/sample.html node scripts/export-portable.js
+npm run dev   # 样本 → .tmp/site.html，并打印路径
+```
+
+也可以直接调用：
+
+```bash
+PORTABLE_DOCS=civil-code PORTABLE_SKIP_CASES=1 PORTABLE_OUT=/tmp/sample.html node scripts/export-portable.js
 ```
 
 | 环境变量 | 作用 |
 | --- | --- |
 | `PORTABLE_OUT` | 输出文件路径，默认 `dist-portable/index.html` |
-| `PORTABLE_DOCS` | 逗号分隔的 docId，只打包这些文档；留空为整库（与全量语义索引不兼容，需配合 `PORTABLE_LITE=1`） |
+| `PORTABLE_DOCS` | 逗号分隔的 docId，只打包这些文档；设置后进入样本模式，不内嵌语义资源 |
 | `PORTABLE_SKIP_CASES` | 设为 `1` 时不打包指导性案例与裁判文书 |
-| `PORTABLE_LITE` | 设为 `1` 时导出轻量版：不内嵌模型、wasm 与语义索引，检索只走关键词 |
+
+样本模式只用于本地预览与测试。
 
 ## 产物包含什么
 
 - `public/style.css` 与 `public/app.js` 原样内联；
 - 条文与标注模块按依赖顺序依次内联：`article-context.js` → `article-link.js` → `tags.js` → `marks-store.js` → `note-format.js` → `highlight-plan.js` → `citation-picker.js` → `editor-shell.js` → `mark-editor.js` → `marks.js` → `graph.js`；单文件入口 `portable-app` 的打包产物排在最后；
-- 页面渲染模块（`server/db.js`、`server/search.js`、`server/html.js`、`server/pages.js`、`scripts/lib/cn-num.js`、`server/constants.js`）拼接后内联，浏览器里跑的是与服务端同一套渲染与检索代码；
+- 页面渲染模块（`core/db.js`、`core/search.js`、`core/html.js`、`core/pages.js`、`core/routes.js`、`scripts/lib/cn-num.js`、`core/constants.js`）拼接后内联，浏览器里直接跑这套渲染与检索代码；
 - `db/` 的数据以 JSON → gzip → base64 的形式内嵌在 `#db-data` 脚本里，打开页面时用 `DecompressionStream` 解压，再用 `Database(sources)` 在内存里建索引（不读本地文件）；
-- 完整版另含 `semantic-model` / `semantic-wasm` / `semantic-index` / `semantic-vocab` 四个 gzip+base64 节点与一段 `semantic-meta` JSON；语义运行时（`build/semantic.bundle.js`，esbuild IIFE，globalName `LawSemantic`）作为普通脚本内联。轻量版没有这些节点。
+- 另含 `semantic-model` / `semantic-wasm` / `semantic-index` / `semantic-vocab` 四个 gzip+base64 节点与一段 `semantic-meta` JSON；语义运行时（`build/semantic.bundle.js`，esbuild IIFE，globalName `LawSemantic`）作为普通脚本内联。
 
 模型许可（MIT）原文以 HTML 注释嵌在 `<head>`，查看源码即可看到；ONNX Runtime Web 的 MIT 声明同处。
 
+站点需要启用 JavaScript：HTML 只是外壳，数据要由脚本解压并建索引后才能渲染页面。禁用脚本时页面会停在装载提示，并给出明确说明。
+
 ## 地址与导航
 
-打开后默认首页。站内链接在渲染时被改写成 hash 路由，因此地址栏形如：
+打开后默认首页。站内链接全部是 hash 路由，因此地址栏形如：
 
 ```text
 index.html#/d/civil-code/585
@@ -45,15 +57,11 @@ index.html#/notes?division=civil-commercial&level=key
 ```
 
 - 页头/页内检索表单由脚本拦截，提交后同样落到 hash；
+- 检索页的排序下拉改选会立即重新检索：脚本用 `location.replace()` 覆盖当前历史条目（不新增历史），重绘后焦点回到排序下拉；
 - 浏览器前进/后退可用；
 - 页内锚点（`#sec-…`）保持页面自身跳转，不会被当成路由。
 
 首页在历史里就是**没有 hash 的那一条**（双击打开时浏览器记录的原始条目）。`routeHash()` 把空 hash、`#` 都当成 `#/`，所以从任意页面回退到那条也能重绘首页；不能指望 `history.replaceState()` 把首条改写成 `#/`——`file://` 文档的 origin 是 `null`，Chrome 会直接抛 `SecurityError`。`hashchange` 与 `popstate` 都接到同一个 `syncRoute()`，因为个别 WebView 在 hash 被清空时不发 `hashchange`；路由相同时不重绘，页内锚点（`#sec-…`）也不重绘。
-
-## 与 `npm start` 的区别
-
-- `npm start`：Node 服务端渲染，按需读文件；检索始终是关键词 BM25，不加载语义索引；
-- `npm run export:portable`：单文件、`file://` 直接打开，代价是首屏要解压并建索引；完整版约 50 MB，检索页首次使用语义时再懒加载模型与索引；轻量版约 11 MB，只做关键词检索。
 
 ## 语义检索的加载与降级
 
@@ -67,10 +75,10 @@ index.html#/notes?division=civil-commercial&level=key
 ## 已知边界
 
 - 需要支持 `DecompressionStream` 的浏览器（Chrome 80+、Firefox 113+、Safari 16.4+）；语义检索还要求 WebAssembly SIMD；
-- 不做跨页的增量加载，所有数据一次进内存；完整版峰值内存按 300 MB 预算（桌面），移动端不做承诺；
-- 完整版约 50 MB，打开时浏览器要解析整份 HTML；轻量版约 11 MB，二者都只产出一个 HTML，没有旁挂资源；
+- 不做跨页的增量加载，所有数据一次进内存；峰值内存按 300 MB 预算（桌面），移动端不做承诺；
+- 约 50 MB，打开时浏览器要解析整份 HTML，只产出一个 HTML，没有旁挂资源；
 - 复制出来的地址是本机文件路径 + hash，不能直接分享给没拿到文件的人。
 
 ## 自检
 
-`test/portable.test.js` 覆盖两件事：hash 路由到页面函数的映射（首页、条文页、检索、404），以及样本导出（`PORTABLE_LITE=1`）确实只含内联资源、内嵌数据可被 gunzip 还原。
+`test/portable.test.js` 覆盖三件事：hash 路由到页面函数的映射（首页、条文页、检索、404），页面渲染出的站内链接不含根路径，以及样本导出确实只含内联资源、内嵌数据可被 gunzip 还原。

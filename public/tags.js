@@ -1,4 +1,4 @@
-/* 用户标签：条文页右侧标签区块与 /tags 标签集合页。数据存在浏览器 localStorage，禁用 JS 时隐藏。 */
+/* 用户标签：条文页右侧标签区块与 /tags 标签集合页。数据存在浏览器 localStorage。 */
 
 (function () {
   'use strict';
@@ -205,7 +205,7 @@
 
   if (typeof document === 'undefined') return;
 
-  var linker = root.LawArticleLink ? root.LawArticleLink.create({ portable: !!root.__DSH_PORTABLE }) : null;
+  var linker = root.LawArticleLink ? root.LawArticleLink.create() : null;
   var state = { selected: [], sort: 'count' };
   var started = false;
 

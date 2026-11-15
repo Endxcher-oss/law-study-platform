@@ -9,12 +9,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LINK_SOURCE = readFileSync(path.join(ROOT, 'public', 'article-link.js'), 'utf8');
 const FORMAT_SOURCE = readFileSync(path.join(ROOT, 'public', 'note-format.js'), 'utf8');
 
-function makeFormat(options = {}) {
+function makeFormat() {
   const window = {};
   const sandbox = { window, console };
   vm.runInNewContext(LINK_SOURCE, sandbox);
   vm.runInNewContext(FORMAT_SOURCE, sandbox);
-  const linker = window.LawArticleLink.create({ portable: !!options.portable });
+  const linker = window.LawArticleLink.create();
   return { format: window.LawNoteFormat.create(linker), linker };
 }
 
@@ -35,24 +35,17 @@ test('Markdown 渲染：只放行白名单标签，链接限 http(s)', () => {
   assert.equal(format.mdToHtml('```\n<b>x</b>\n```'), '<pre><code>&lt;b&gt;x&lt;/b&gt;</code></pre>');
 });
 
-test('条文引用：两种发布形态下 href 不同，data-cite 始终取规范路径', () => {
+test('条文引用：href 用 hash 路由，data-cite 始终取规范路径', () => {
   const { format } = makeFormat();
   const html = format.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)');
   assert.equal(
     html,
-    '<p><a class="cite" href="/d/civil-code/585" data-cite="/d/civil-code/585" title="Ctrl / Cmd + 点击在新标签页打开">《民法典》第五百八十五条</a></p>',
+    '<p><a class="cite" href="#/d/civil-code/585" data-cite="/d/civil-code/585" title="Ctrl / Cmd + 点击在新标签页打开">《民法典》第五百八十五条</a></p>',
   );
   assert.doesNotMatch(html, /target="_blank"/, '站内引用不新开标签页');
   assert.equal(
     format.mdToHtml('[民法典](https://example.com)'),
     '<p><a href="https://example.com" target="_blank" rel="noopener">民法典</a></p>',
-  );
-
-  const portable = makeFormat({ portable: true }).format;
-  assert.equal(
-    portable.mdToHtml('[《民法典》第五百八十五条](/d/civil-code/585)'),
-    '<p><a class="cite" href="#/d/civil-code/585" data-cite="/d/civil-code/585" title="Ctrl / Cmd + 点击在新标签页打开">《民法典》第五百八十五条</a></p>',
-    '单文件版渲染成 hash 路由，规范路径与发布形态无关',
   );
 });
 
@@ -62,13 +55,11 @@ test('citeLink：统一产出引用标记并转义标签，mdToHtml 复用同一
   const link = format.citeLink({ docId: 'civil-code', slug: '585', label });
   assert.equal(
     link,
-    '<a class="cite" href="/d/civil-code/585" data-cite="/d/civil-code/585" title="Ctrl / Cmd + 点击在新标签页打开">&lt;民法典&gt; &amp; &quot;第五百八十五条&quot;</a>',
+    '<a class="cite" href="#/d/civil-code/585" data-cite="/d/civil-code/585" title="Ctrl / Cmd + 点击在新标签页打开">&lt;民法典&gt; &amp; &quot;第五百八十五条&quot;</a>',
   );
   assert.equal(format.mdToHtml('[' + label + '](/d/civil-code/585)'), '<p>' + link + '</p>', '标签不重复转义');
-
-  const portable = makeFormat({ portable: true }).format;
   assert.equal(
-    portable.citeLink({ docId: 'civil-code', slug: '120-1', label: 'x' }),
+    format.citeLink({ docId: 'civil-code', slug: '120-1', label: 'x' }),
     '<a class="cite" href="#/d/civil-code/120-1" data-cite="/d/civil-code/120-1" title="Ctrl / Cmd + 点击在新标签页打开">x</a>',
   );
 });

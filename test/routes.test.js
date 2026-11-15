@@ -5,8 +5,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { getDb } from '../server/db.js';
-import { resolveRoute, renderRoute } from '../server/routes.js';
+import { getDb } from '../core/db.js';
+import { resolveRoute, renderRoute } from '../core/routes.js';
 
 test('路径解析成页面与参数', () => {
   const pages = [
